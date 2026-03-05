@@ -1,5 +1,7 @@
 services:
   sop-frontend:
+    container_name: sop-frontend
+    user: "root"
     build:
       context: .
       dockerfile: Dockerfile
@@ -7,9 +9,9 @@ services:
       - "3000:3000"
     volumes:
       - .:/app
-      - /app/node_modules
       - /app/.next
     environment:
       - NODE_ENV=development
       - WATCHPACK_POLLING=true
+      - PORT=3000
     command: npm run dev

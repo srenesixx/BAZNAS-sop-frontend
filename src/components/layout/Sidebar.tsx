@@ -1,48 +1,61 @@
 "use client";
 
 import React from "react";
-import { LayoutDashboard, FileText, Calendar, LogOut } from "lucide-react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
+import Link from "next/link";
+import { 
+  LayoutDashboard, 
+  FileText, 
+  Calendar, 
+  LogOut, 
+  Users
+} from "lucide-react";
+import { motion } from "framer-motion";
+import { PERMISSIONS } from "@/lib/rbac";
 
-interface SidebarProps {
-  isOpen: boolean;
-  onClose: () => void;
-}
-
-export default function Sidebar({ isOpen, onClose }: SidebarProps) {
+export default function Sidebar() {
   const pathname = usePathname();
 
-  const isStaff = pathname.includes('/staff');
-  const rolePath = isStaff ? 'staff' : 'amil';
-  const roleName = isStaff ? 'STAFF' : 'Admin Amil';
+  // In a real app, role would come from auth context
+  // For now, we'll try to guess from the URL or default to staff
+  const rolePathMatch = pathname.match(/\/(amil|staff|kadiv|direktur)/);
+  const rolePath = (rolePathMatch ? rolePathMatch[1] : 'staff') as keyof typeof PERMISSIONS;
+  
+  const rolePermissions = PERMISSIONS[rolePath] || PERMISSIONS.staff;
 
-  const NAV_ITEMS = [
-    { icon: LayoutDashboard, label: "Dashboard", href: `/dashboard/${rolePath}` },
-    { icon: FileText, label: "Permohonan", href: `/permohonan/${rolePath}` },
-    { icon: Calendar, label: "Meeting", href: `/meeting/${rolePath}` },
-  ];
+  let roleLabel = 'STAFF';
+  if (rolePath === 'amil') roleLabel = 'ADMIN AMIL';
+  else if (rolePath === 'kadiv') roleLabel = 'KADIV';
+  else if (rolePath === 'direktur') roleLabel = 'DIREKTUR';
 
-  const sidebarVariants = {
-    open: {
-      x: 0,
-      opacity: 1,
-      transition: { type: "spring", stiffness: 300, damping: 30 } as const,
+  const navItems = [
+    { 
+      icon: LayoutDashboard, 
+      label: "Dashboard", 
+      href: "/dashboard",
+      show: true 
     },
-    closed: {
-      x: -100,
-      opacity: 0,
-      transition: { type: "spring", stiffness: 300, damping: 30 } as const,
+    { 
+      icon: FileText, 
+      label: "Permohonan", 
+      href: "/permohonan",
+      show: !!rolePermissions.permohonan 
     },
-  };
+    { 
+      icon: Calendar, 
+      label: "Meeting", 
+      href: "/meeting",
+      show: !!rolePermissions.meeting 
+    },
+    { 
+      icon: Users, 
+      label: "Manajemen User", 
+      href: "/users",
+      show: !!rolePermissions.user 
+    },
+  ].filter(item => item.show);
 
-  const overlayVariants = {
-    open: { opacity: 1 },
-    closed: { opacity: 0 },
-  };
-
-  const SidebarContent = (
+  return (
     <div className="flex flex-col h-full bg-white border-r border-zinc-100 w-72 shadow-xl md:shadow-none">
       {/* User Profile Card */}
       <div className="p-6 border-b border-zinc-100">
@@ -50,15 +63,15 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
           <div className="h-10 w-10 rounded-full bg-baznas-green/10 flex items-center justify-center text-baznas-green font-black border border-baznas-green/20">AJ</div>
           <div className="flex flex-col">
             <span className="text-sm font-black text-zinc-800 tracking-tight">Alex Johnson</span>
-            <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">{roleName}</span>
+            <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">{roleLabel}</span>
           </div>
         </div>
       </div>
 
       {/* Navigation Links */}
       <nav className="flex-1 px-4 space-y-2 mt-4">
-        {NAV_ITEMS.map((item) => {
-          const isActive = pathname.startsWith(item.href);
+        {navItems.map((item) => {
+          const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
           return (
             <Link
               key={item.label}
@@ -83,24 +96,5 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
         </Link>
       </div>
     </div>
-  );
-
-  return (
-    <>
-      {/* Mobile Overlay */}
-      <AnimatePresence>{isOpen && <motion.div initial="closed" animate="open" exit="closed" variants={overlayVariants} onClick={onClose} className="fixed inset-0 bg-black/20 backdrop-blur-sm z-99 md:hidden" />}</AnimatePresence>
-
-      {/* Sidebar Desktop */}
-      <div className="hidden md:block fixed left-0 top-0 h-screen z-50">{SidebarContent}</div>
-
-      {/* Sidebar Mobile */}
-      <AnimatePresence>
-        {isOpen && (
-          <motion.div initial="closed" animate="open" exit="closed" variants={sidebarVariants} className="fixed left-0 top-0 h-screen z-100 md:hidden">
-            {SidebarContent}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </>
   );
 }
