@@ -11,18 +11,25 @@ import { useParams } from "next/navigation";
 import api from "@/lib/api";
 import { hasPermission } from "@/types";
 
-type Participant = {
-    id: number;
-    initials: string;
-    name: string;
-    division: string;
-};
+interface MeetingDetailData {
+    id?: string | number;
+    meeting_id?: string | number;
+    title?: string;
+    subject?: string;
+    meeting_date?: string;
+    time?: string;
+    type?: string;
+    location?: string;
+    status?: string;
+    sop_title?: string;
+    [key: string]: unknown;
+}
 
 export default function MeetingDetailView() {
     const params = useParams();
     const id = params.id as string;
 
-    const [detail, setDetail] = useState<any>(null);
+    const [detail, setDetail] = useState<MeetingDetailData | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
@@ -38,8 +45,24 @@ export default function MeetingDetailView() {
         }
 
         const localUser = JSON.parse(localUserStr);
-        const roles = localUser.role || localUser.roles || localUser.position || [];
-        const roleList = Array.isArray(roles) ? roles.map((r: string) => String(r).toLowerCase()) : [String(roles).toLowerCase()];
+        let rolesArray: string[] = [];
+
+        // Priority 1: User Roles Array
+        if (Array.isArray(localUser.roles) && localUser.roles.length > 0) {
+            rolesArray = localUser.roles.map(String);
+        }
+        // Priority 2: User Position
+        else if (localUser.position) {
+            rolesArray = typeof localUser.position === 'string' && localUser.position.includes(',')
+                ? localUser.position.split(',').map((r: string) => r.trim())
+                : [String(localUser.position)];
+        }
+        // Priority 3: Legacy Role
+        else if (localUser.role) {
+            rolesArray = Array.isArray(localUser.role) ? localUser.role.map(String) : [String(localUser.role)];
+        }
+
+        const roleList = rolesArray.map((r: string) => r.toLowerCase().trim()).filter(Boolean);
 
         if (!hasPermission(roleList, 'Meeting', 'R')) {
             setHasAccess(false);
@@ -51,7 +74,8 @@ export default function MeetingDetailView() {
                 setLoading(true);
                 const response = await api.get(`/meeting/detail/${id}`);
                 setDetail(response.data?.data);
-            } catch (err: any) {
+            } catch (error: unknown) {
+                const err = error as { response?: { data?: { message?: string } }, message?: string };
                 setError(err.response?.data?.message || err.message || "Gagal memuat detail meeting");
             } finally {
                 setLoading(false);
@@ -141,8 +165,8 @@ export default function MeetingDetailView() {
                                     <td className="px-6 py-4 font-medium text-zinc-600 bg-white">{detail.id || detail.meeting_id || id}</td>
                                 </tr>
                                 <tr>
-                                    <td className="px-6 py-4 font-bold text-zinc-700 bg-white">SOP</td>
-                                    <td className="px-6 py-4 font-medium text-zinc-600 bg-white">Prosedur pengembangan aplikasi</td>
+                                    <td className="px-6 py-4 font-bold text-zinc-700 bg-white">SOP Terkait</td>
+                                    <td className="px-6 py-4 font-medium text-zinc-600 bg-white">{detail.sop_title || '-'}</td>
                                 </tr>
                                 <tr>
                                     <td className="px-6 py-4 font-bold text-zinc-700 bg-white">Subject</td>

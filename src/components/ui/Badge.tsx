@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 interface BadgeProps extends React.HTMLAttributes<HTMLDivElement> {
   variant?:
   | "success" | "warning" | "error" | "info" | "neutral"
-  | "terlaksana" | "terjadwal" | "dibatalkan" | "diproses";
+  | "terlaksana" | "terjadwal" | "dibatalkan" | "diproses" | "proceed";
 }
 
 const Badge = React.forwardRef<HTMLDivElement, BadgeProps>(
@@ -25,6 +25,7 @@ const Badge = React.forwardRef<HTMLDivElement, BadgeProps>(
       terjadwal: "warning",
       dibatalkan: "error",
       diproses: "info",
+      proceed: "info",
       success: "success",
       warning: "warning",
       error: "error",

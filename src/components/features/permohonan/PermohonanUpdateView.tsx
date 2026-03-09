@@ -19,13 +19,32 @@ import { useParams, useRouter } from "next/navigation";
 import api from "@/lib/api";
 import { hasPermission } from "@/types";
 
+type PengajuanDetail = {
+    id: number;
+    uuid: string;
+    title: string;
+    description: string;
+    document_number: string | null;
+    submitter_id: number;
+    division: string;
+    type: string;
+    document_url: string | null;
+    status: string;
+    submitted_at: string;
+    reviewed_at: string | null;
+    approved_at: string | null;
+    reviewer_notes: string | null;
+    submitter_name: string;
+    riwayat?: { id: number; status: string; created_at: string; notes: string }[];
+};
+
 export default function PermohonanUpdateView() {
     const params = useParams();
     const router = useRouter();
     const id = params.id as string;
 
-    const [detail, setDetail] = React.useState<any>(null);
-    const [formData, setFormData] = React.useState({ title: '', description: '', division: '', status: '' });
+    const [detail, setDetail] = React.useState<PengajuanDetail | null>(null);
+    const [formData, setFormData] = React.useState({ title: '', description: '', division: '', status: '', type: 'Baru' });
     const [loading, setLoading] = React.useState(true);
     const [error, setError] = React.useState<string | null>(null);
     const [saving, setSaving] = React.useState(false);
@@ -42,8 +61,24 @@ export default function PermohonanUpdateView() {
         }
 
         const localUser = JSON.parse(localUserStr);
-        const roles = localUser.role || localUser.roles || localUser.position || [];
-        const roleList = Array.isArray(roles) ? roles.map((r: string) => String(r).toLowerCase()) : [String(roles).toLowerCase()];
+        let rolesArray: string[] = [];
+
+        // Priority 1: User Roles Array
+        if (Array.isArray(localUser.roles) && localUser.roles.length > 0) {
+            rolesArray = localUser.roles.map(String);
+        }
+        // Priority 2: User Position
+        else if (localUser.position) {
+            rolesArray = typeof localUser.position === 'string' && localUser.position.includes(',')
+                ? localUser.position.split(',').map((r: string) => r.trim())
+                : [String(localUser.position)];
+        }
+        // Priority 3: Legacy Role
+        else if (localUser.role) {
+            rolesArray = Array.isArray(localUser.role) ? localUser.role.map(String) : [String(localUser.role)];
+        }
+
+        const roleList = rolesArray.map((r: string) => r.toLowerCase().trim()).filter(Boolean);
 
         if (!hasPermission(roleList, 'Permohonan', 'U')) {
             setHasAccess(false);
@@ -52,16 +87,18 @@ export default function PermohonanUpdateView() {
 
         const fetchDetail = async () => {
             try {
-                const response = await api.get(`/pengajuan/detail/${id}`);
+                const response = await api.get<{ data: PengajuanDetail }>(`/pengajuan/detail/${id}`);
                 const data = response.data.data;
                 setDetail(data);
                 setFormData({
                     title: data.title || '',
                     description: data.description || '',
                     division: data.division || '',
-                    status: data.status || ''
+                    status: data.status || '',
+                    type: data.type || 'Baru'
                 });
-            } catch (err: any) {
+            } catch (error: unknown) {
+                const err = error as { response?: { data?: { message?: string } }; message?: string };
                 setError(err.response?.data?.message || err.message || "Gagal memuat detail pengajuan");
             } finally {
                 setLoading(false);
@@ -80,7 +117,8 @@ export default function PermohonanUpdateView() {
         try {
             await api.patch(`/pengajuan/update/${id}`, formData);
             router.push('/permohonan');
-        } catch (err: any) {
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { message?: string } }; message?: string };
             alert("Gagal update: " + (err.response?.data?.message || err.message));
         } finally {
             setSaving(false);
@@ -93,7 +131,8 @@ export default function PermohonanUpdateView() {
         try {
             await api.patch(`/pengajuan/approve/${id}`, { notes: "Disetujui" });
             router.push('/permohonan');
-        } catch (err: any) {
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { message?: string } }; message?: string };
             alert("Gagal setujui: " + (err.response?.data?.message || err.message));
         } finally {
             setSaving(false);
@@ -107,7 +146,8 @@ export default function PermohonanUpdateView() {
         try {
             await api.patch(`/pengajuan/decline/${id}`, { notes });
             router.push('/permohonan');
-        } catch (err: any) {
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { message?: string } }; message?: string };
             alert("Gagal menolak: " + (err.response?.data?.message || err.message));
         } finally {
             setSaving(false);
@@ -197,7 +237,7 @@ export default function PermohonanUpdateView() {
                                     className="w-full h-10 px-4 bg-zinc-50 border border-zinc-100 rounded-lg outline-none font-medium text-zinc-500 cursor-not-allowed"
                                 />
                             </div>
-                            <div className="space-y-1">
+                             <div className="space-y-1">
                                 <label className="text-[10px] font-black text-zinc-400 uppercase tracking-widest pl-1">JUDUL</label>
                                 <input
                                     type="text"
@@ -205,6 +245,21 @@ export default function PermohonanUpdateView() {
                                     onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                                     className="w-full h-10 px-4 bg-white border border-zinc-200 rounded-lg outline-none focus:ring-2 focus:ring-baznas-green/20 focus:border-baznas-green transition-all font-medium text-zinc-800"
                                 />
+                            </div>
+                            <div className="space-y-1">
+                                <label className="text-[10px] font-black text-zinc-400 uppercase tracking-widest pl-1">JENIS SOP</label>
+                                <div className="relative group">
+                                    <select
+                                        value={formData.type}
+                                        onChange={(e) => setFormData({ ...formData, type: e.target.value })}
+                                        className="w-full h-10 px-4 bg-white border border-zinc-200 rounded-lg outline-none focus:ring-2 focus:ring-baznas-green/20 focus:border-baznas-green transition-all font-semibold text-zinc-700 appearance-none cursor-pointer"
+                                    >
+                                        <option value="Baru">Baru</option>
+                                        <option value="Revisi">Revisi</option>
+                                        <option value="Penghapusan">Penghapusan</option>
+                                    </select>
+                                    <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 group-hover:text-baznas-green transition-colors pointer-events-none" />
+                                </div>
                             </div>
                         </div>
 

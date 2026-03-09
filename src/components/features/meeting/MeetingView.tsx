@@ -130,6 +130,18 @@ export default function MeetingView() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  type MeetingItem = {
+    id: string;
+    subject: string;
+    date: string;
+    time: string;
+    type: string;
+    location: string;
+    status: "error" | "success" | "warning" | "info" | "neutral" | "terlaksana" | "terjadwal" | "dibatalkan" | "diproses" | undefined;
+    statusLabel: string;
+    participants: number;
+  };
+
   const [meetingData, setMeetingData] = useState({
     title: "",
     meeting_date: "",
@@ -137,7 +149,10 @@ export default function MeetingView() {
     endTime: "",
     location: "",
     type: "Online" as "Online" | "Offline",
+    sop_request_id: "" as string | number,
   });
+
+  const [sopRequests, setSopRequests] = useState<{ id: number; title: string }[]>([]);
 
   type Participant = {
     id: number;
@@ -149,7 +164,7 @@ export default function MeetingView() {
   const [participants, setParticipants] = useState<Participant[]>([]);
 
   // API State
-  const [meetingsList, setMeetingsList] = useState<any[]>([]);
+  const [meetingsList, setMeetingsList] = useState<MeetingItem[]>([]);
   const [userRoles, setUserRoles] = useState<string[]>([]);
   const [hasAccess, setHasAccess] = useState(true);
   const [canUpdate, setCanUpdate] = useState(false);
@@ -163,11 +178,26 @@ export default function MeetingView() {
       return;
     }
 
-    let roles: string[] = [];
+    let rolesArray: string[] = [];
     try {
       const localUser = JSON.parse(localUserStr);
-      roles = localUser.role || localUser.roles || localUser.position || [];
-      const roleList = Array.isArray(roles) ? roles.map((r: string) => r.toLowerCase()) : [String(roles).toLowerCase()];
+
+      // Priority 1: User Roles Array
+      if (Array.isArray(localUser.roles) && localUser.roles.length > 0) {
+        rolesArray = localUser.roles.map(String);
+      } 
+      // Priority 2: User Position
+      else if (localUser.position) {
+        rolesArray = typeof localUser.position === 'string' && localUser.position.includes(',') 
+          ? localUser.position.split(',').map((r: string) => r.trim()) 
+          : [String(localUser.position)];
+      }
+      // Priority 3: Legacy Role
+      else if (localUser.role) {
+        rolesArray = Array.isArray(localUser.role) ? localUser.role.map(String) : [String(localUser.role)];
+      }
+
+      const roleList = rolesArray.map(r => r.toLowerCase().trim()).filter(Boolean);
       setUserRoles(roleList);
 
       if (!hasPermission(roleList, 'Meeting', 'R')) {
@@ -175,18 +205,44 @@ export default function MeetingView() {
       }
       setCanUpdate(hasPermission(roleList, 'Meeting', 'U'));
       setCanDelete(hasPermission(roleList, 'Meeting', 'D'));
-    } catch (e) { }
+    } catch (e) {
+      setHasAccess(false);
+    }
 
     // 2. Fetch Meetings
     fetchMeetings();
+    fetchSubmittedSops();
   }, []);
+
+  const fetchSubmittedSops = async () => {
+    try {
+      const response = await api.get('/pengajuan?status=submitted');
+      if (response.data && response.data.data) {
+        setSopRequests(response.data.data.items || response.data.data);
+      }
+    } catch (err) {
+      console.error("Failed to fetch submitted SOPs", err);
+    }
+  };
 
   const fetchMeetings = async () => {
     try {
       const response = await api.get('/meeting');
       const dataList = response.data?.data?.list || response.data?.data || [];
 
-      const formatted = dataList.map((m: any) => ({
+      const formatted = dataList.map((m: {
+        id?: string;
+        meeting_id?: string;
+        title?: string;
+        subject?: string;
+        meeting_date?: string;
+        time?: string;
+        type?: string;
+        location?: string;
+        status?: string;
+        participants_count?: number;
+        participants?: number;
+      }) => ({
         id: m.id || m.meeting_id || `M-${Math.floor(Math.random() * 1000)}`,
         subject: m.title || m.subject || "Tanpa Judul",
         date: m.meeting_date ? new Date(m.meeting_date).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) : "Tanggal Belum Ditentukan",
@@ -246,6 +302,7 @@ export default function MeetingView() {
         type: meetingData.type,
         status: "scheduled",
         organizerId: localUser?.id || localUser?.user_id || 1,
+        sopRequestId: meetingData.sop_request_id || null,
         participants: participants.map(p => ({
           user_id: null,
           guest_name: p.name,
@@ -258,12 +315,13 @@ export default function MeetingView() {
 
       // Reset Form & Refetch Display
       setMeetingData({
-        title: "", meeting_date: "", time: "", endTime: "", location: "", type: "Online"
+        title: "", meeting_date: "", time: "", endTime: "", location: "", type: "Online", sop_request_id: ""
       });
       setParticipants([]);
       setIsAddModalOpen(false);
       fetchMeetings();
-    } catch (err: any) {
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { message?: string } }; message?: string };
       setError(err.response?.data?.message || err.message || "Terjadi kesalahan saat menyimpan jadwal meeting");
     } finally {
       setLoading(false);
@@ -346,7 +404,7 @@ export default function MeetingView() {
 
         {hasPermission(userRoles, 'Meeting', 'C') && (
           <Button
-            className="w-full md:w-auto gap-2 bg-baznas-green hover:bg-baznas-green/90 text-white shadow-lg shadow-baznas-green/20 font-bold h-11 px-6 rounded-xl"
+            className="w-full md:w-auto gap-2 bg-baznas-yellow hover:bg-baznas-yellow/90 text-white shadow-lg shadow-baznas-yellow/20 font-bold h-11 px-6 rounded-xl"
             onClick={() => setIsAddModalOpen(true)}
           >
             <Plus className="h-4 w-4" />
@@ -360,43 +418,97 @@ export default function MeetingView() {
         {paginatedMeetings.map((meeting) => (
           <motion.div
             key={meeting.id}
-            initial={{ opacity: 0, y: 10 }}
+            initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
+            className="w-full"
           >
-            <Card className="p-4 md:p-6 shadow-sm border border-zinc-100 relative overflow-hidden group hover:shadow-md transition-all bg-white rounded-xl">
-              <div className="flex flex-col md:flex-row gap-6">
-
-                {/* Visual Identifier (Date Box) */}
-                <div className="hidden md:flex flex-col items-center justify-center w-24 rounded-xl bg-zinc-50 border border-zinc-100 p-3 shrink-0">
-                  <span className="text-sm font-bold text-zinc-500 uppercase tracking-widest">{meeting.date.split(' ')[1]}</span>
-                  <span className="text-3xl font-black text-zinc-900 tracking-tighter leading-none my-1">{meeting.date.split(' ')[0]}</span>
-                  <span className="text-xs font-bold text-zinc-400">{meeting.date.split(' ')[2]}</span>
+            <Card className="group relative overflow-hidden bg-white hover:shadow-2xl hover:shadow-zinc-200/50 transition-all duration-500 border-none rounded-2xl p-0">
+              {/* Status Indicator Bar */}
+              <div className={`absolute left-0 top-0 bottom-0 w-1.5 transition-all duration-500 group-hover:w-2 ${
+                meeting.status === 'success' ? 'bg-baznas-green' : 'bg-baznas-yellow'
+              }`} />
+              
+              <div className="flex flex-col lg:flex-row items-stretch min-h-[140px]">
+                {/* Date Section - Left Side */}
+                <div className="flex flex-row lg:flex-col items-center justify-center gap-4 lg:gap-2 px-8 py-6 lg:py-0 bg-zinc-50/50 lg:w-32 border-b lg:border-b-0 lg:border-r border-zinc-100/80">
+                  <span className="text-xs font-black text-zinc-400 uppercase tracking-[0.2em]">{meeting.date.split(' ')[1]}</span>
+                  <span className="text-4xl font-black text-zinc-900 tracking-tighter leading-none">{meeting.date.split(' ')[0]}</span>
+                  <span className="text-[10px] font-black text-zinc-400 tracking-widest">{meeting.date.split(' ')[2]}</span>
                 </div>
 
-                <div className="flex-1 space-y-4">
-                  <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-                    <div className="space-y-1.5">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-black text-zinc-400 uppercase tracking-widest">{meeting.id}</span>
-                        <Badge variant={meeting.status} className="h-6 px-2.5 text-[10px] font-bold tracking-wider">
+                {/* Main Content Area */}
+                <div className="flex-1 p-6 lg:p-8 flex flex-col justify-between space-y-4">
+                  {/* Top: Just Title */}
+                  <h3 className="text-xl font-black text-zinc-800 tracking-tight group-hover:text-baznas-green transition-colors duration-300 leading-tight">
+                    {meeting.subject}
+                  </h3>
+
+                  {/* Bottom: All Metadata and Actions in one row */}
+                  <div className="flex flex-wrap items-center justify-between gap-6 pt-4 border-t border-zinc-50">
+                    <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
+                      {/* ID & Status */}
+                      <div className="flex items-center gap-3">
+                        <span className="px-2 py-0.5 rounded-md bg-zinc-100 text-[20px] font-black text-zinc-500 uppercase tracking-widest border border-zinc-200/50">
+                          {meeting.id}
+                        </span>
+                        <Badge 
+                          variant={meeting.status} 
+                          className={`h-6 px-3 text-[11px] font-bold tracking-wider rounded-full border-none ${
+                            meeting.status === 'success' 
+                              ? 'bg-baznas-green/10 text-baznas-green' 
+                              : 'bg-baznas-yellow/10 text-baznas-yellow-dark'
+                          }`}
+                        >
                           {meeting.statusLabel}
                         </Badge>
                       </div>
-                      <h3 className="text-lg font-black text-zinc-800 tracking-tight group-hover:text-baznas-green transition-colors">
-                        {meeting.subject}
-                      </h3>
+
+                      {/* Details Group */}
+                      <div className="flex items-center gap-10">
+                        <div className="flex items-center gap-3 group/info">
+                          <div className="h-10 w-10 rounded-xl bg-orange-50 flex items-center justify-center transition-colors group-hover/info:bg-orange-100">
+                            <Clock className="h-5 w-5 text-orange-500" />
+                          </div>
+                          <div className="flex flex-col">
+                            <span className="text-[11px] font-black text-zinc-400 uppercase tracking-widest leading-none">WAKTU</span>
+                            <span className="text-sm font-bold text-zinc-700 mt-1.5">{meeting.time}</span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-3 group/info">
+                          <div className="h-10 w-10 rounded-xl bg-sky-50 flex items-center justify-center transition-colors group-hover/info:bg-sky-100">
+                            {meeting.type === 'Online' ? <Video className="h-5 w-5 text-sky-500" /> : <MapPin className="h-5 w-5 text-sky-500" />}
+                          </div>
+                          <div className="flex flex-col max-w-[180px]">
+                            <span className="text-[11px] font-black text-zinc-400 uppercase tracking-widest leading-none">{meeting.type.toUpperCase()}</span>
+                            <span className="text-sm font-bold text-zinc-700 mt-1.5 truncate" title={meeting.location}>{meeting.location}</span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-3 group/info">
+                          <div className="h-10 w-10 rounded-xl bg-purple-50 flex items-center justify-center transition-colors group-hover/info:bg-purple-100">
+                            <Users className="h-5 w-5 text-purple-500" />
+                          </div>
+                          <div className="flex flex-col">
+                            <span className="text-[11px] font-black text-zinc-400 uppercase tracking-widest leading-none">PARTISIPAN</span>
+                            <span className="text-sm font-bold text-zinc-700 mt-1.5">{meeting.participants} Orang</span>
+                          </div>
+                        </div>
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
+                    {/* Actions Inline */}
+                    <div className="flex items-center gap-2 lg:pl-8 lg:border-l border-zinc-100">
                       <Link href={`/meeting/${meeting.id}`}>
-                        <Button variant="ghost" size="sm" className="h-10 w-10 p-0 rounded-lg hover:bg-zinc-100 bg-white shadow-sm border border-zinc-100 cursor-pointer text-zinc-500">
-                          <Eye className="h-4 w-4" />
+                        <Button variant="ghost" size="sm" className="h-11 w-11 p-0 rounded-xl hover:bg-white hover:text-baznas-green hover:shadow-lg hover:shadow-zinc-200 transition-all duration-300 text-zinc-400 bg-transparent border border-transparent hover:border-zinc-100">
+                          <Eye className="h-4 w-4 text-zinc-500" />
+                          {/* <span className="text-xs text-zinc-500 font-bold">Detail</span> */}
                         </Button>
                       </Link>
                       {canUpdate && (
                         <Link href={`/meeting/update/${meeting.id}`}>
-                          <Button variant="ghost" size="sm" className="h-10 w-10 p-0 rounded-lg hover:bg-zinc-100 bg-white shadow-sm border border-zinc-100 cursor-pointer text-zinc-500">
-                            <Edit3 className="h-4 w-4" />
+                          <Button variant="ghost" size="sm" className="h-11 w-11 p-0 rounded-xl hover:bg-white hover:text-baznas-green hover:shadow-lg hover:shadow-zinc-200 transition-all duration-300 text-zinc-400 bg-transparent border border-transparent hover:border-zinc-100">
+                            <Edit3 className="h-5 w-5" />
                           </Button>
                         </Link>
                       )}
@@ -404,49 +516,16 @@ export default function MeetingView() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="h-10 w-10 p-0 rounded-lg hover:bg-red-50 bg-white shadow-sm border border-zinc-100 group/del cursor-pointer"
+                          className="h-11 w-11 p-0 rounded-xl hover:bg-red-50 hover:text-red-500 hover:shadow-lg hover:shadow-red-200/50 transition-all duration-300 text-zinc-400 bg-transparent border border-transparent hover:border-red-100 group/del"
                           onClick={(e) => {
                             e.stopPropagation();
                             setSelectedMeetingId(meeting.id);
                             setIsDeleteModalOpen(true);
                           }}
                         >
-                          <Trash2 className="h-4 w-4 text-zinc-500 group-hover/del:text-red-500 shrink-0" />
+                          <Trash2 className="h-5 w-5" />
                         </Button>
                       )}
-                    </div>
-                  </div>
-
-                  {/* Details Grid */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 bg-zinc-50/50 rounded-lg border border-zinc-50">
-                    <div className="flex items-center gap-3">
-                      <div className="h-8 w-8 rounded-md bg-white border border-zinc-100 flex items-center justify-center shrink-0">
-                        <Clock className="h-4 w-4 text-baznas-yellow" />
-                      </div>
-                      <div className="flex flex-col">
-                        <span className="text-[10px] font-black text-zinc-400 uppercase tracking-widest leading-none">WAKTU</span>
-                        <span className="text-sm font-semibold text-zinc-700 mt-1">{meeting.time}</span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <div className="h-8 w-8 rounded-md bg-white border border-zinc-100 flex items-center justify-center shrink-0">
-                        {meeting.type === 'Online' ? <Video className="h-4 w-4 text-sky-500" /> : <MapPin className="h-4 w-4 text-sky-500" />}
-                      </div>
-                      <div className="flex flex-col overflow-hidden">
-                        <span className="text-[10px] font-black text-zinc-400 uppercase tracking-widest leading-none shrink-0">{meeting.type.toUpperCase()}</span>
-                        <span className="text-sm font-semibold text-zinc-700 mt-1 truncate" title={meeting.location}>{meeting.location}</span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <div className="h-8 w-8 rounded-md bg-white border border-zinc-100 flex items-center justify-center shrink-0">
-                        <Users className="h-4 w-4 text-purple-500" />
-                      </div>
-                      <div className="flex flex-col">
-                        <span className="text-[10px] font-black text-zinc-400 uppercase tracking-widest leading-none">PARTISIPAN</span>
-                        <span className="text-sm font-semibold text-zinc-700 mt-1">{meeting.participants} Orang</span>
-                      </div>
                     </div>
                   </div>
                 </div>
@@ -642,11 +721,19 @@ export default function MeetingView() {
             {/* Column 2 */}
             <div className="space-y-6 flex flex-col h-full w-full">
               <div className="space-y-2">
-                <label className="text-[11px] font-black text-zinc-800 uppercase tracking-widest leading-none mb-1">SOP Terkait</label>
+                <label className="text-[11px] font-black text-zinc-800 uppercase tracking-widest leading-none mb-1">SOP Terkait (Opsional)</label>
                 <div className="relative">
-                  <select className="w-full h-11 px-4 bg-white border border-zinc-200 rounded-lg outline-none focus:ring-2 focus:ring-baznas-green/20 focus:border-baznas-green transition-all text-sm font-semibold text-zinc-700 appearance-none cursor-pointer">
-                    <option disabled>Pilih Prosedur...</option>
-                    <option>Prosedur pengembangan aplikasi</option>
+                  <select
+                    value={meetingData.sop_request_id}
+                    onChange={(e) => setMeetingData({ ...meetingData, sop_request_id: e.target.value })}
+                    className="w-full h-11 px-4 bg-white border border-zinc-200 rounded-lg outline-none focus:ring-2 focus:ring-baznas-green/20 focus:border-baznas-green transition-all text-sm font-semibold text-zinc-700 appearance-none cursor-pointer"
+                  >
+                    <option value="">Pilih SOP...</option>
+                    {sopRequests.map((sop) => (
+                      <option key={sop.id} value={sop.id}>
+                        {sop.title}
+                      </option>
+                    ))}
                   </select>
                   <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 pointer-events-none" />
                 </div>

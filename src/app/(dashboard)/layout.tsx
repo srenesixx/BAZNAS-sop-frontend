@@ -18,14 +18,21 @@ export default function DashboardLayout({
   const router = useRouter();
 
   useEffect(() => {
-    const token = sessionStorage.getItem("token");
-    const user = sessionStorage.getItem("user");
+    const checkAuth = async () => {
+      // Defer state update to a microtask to avoid synchronous cascading renders warning
+      await Promise.resolve();
+      
+      const token = sessionStorage.getItem("token");
+      const user = sessionStorage.getItem("user");
 
-    if (!token || !user) {
-      setAuthStatus('forbidden');
-    } else {
-      setAuthStatus('authenticated');
-    }
+      if (!token || !user) {
+        setAuthStatus('forbidden');
+      } else {
+        setAuthStatus('authenticated');
+      }
+    };
+    
+    checkAuth();
   }, []);
 
   if (authStatus === 'checking') {

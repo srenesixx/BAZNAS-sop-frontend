@@ -17,7 +17,7 @@ export interface Pengajuan {
     title: string;
     document_number: string;
     division: string;
-    status: 'draft' | 'submitted' | 'approved' | 'declined';
+    status: 'draft' | 'submitted' | 'approved' | 'declined' | 'proceed';
     submitter_id: string;
     created_at: string;
     updated_at: string;
@@ -72,26 +72,30 @@ export interface Notification {
 
 export type RoleAbility = 'C' | 'R' | 'U' | 'D' | 'NONE';
 
+import { PERMISSIONS } from '../lib/rbac';
+
 // Helper function to verify permissions based on role array
 export const hasPermission = (
-    userRoles: string | string[],
+    userRoles: string | string[] | null | undefined,
     module: 'Permohonan' | 'Approval' | 'Meeting' | 'User' | 'Notifikasi' | 'Role',
     ability: RoleAbility
 ): boolean => {
     if (!userRoles) return false;
     const rolesArray = Array.isArray(userRoles) ? userRoles : [userRoles];
-    const { PERMISSIONS } = require('../lib/rbac');
 
     for (const role of rolesArray) {
-        if (role === 'admin' || role === 'Admin') return true;
+        if (!role) continue;
+        
+        const roleStr = String(role).toLowerCase().trim();
+        if (roleStr === 'admin') return true;
 
-        const roleStr = role.toLowerCase();
-        const perms = PERMISSIONS[roleStr];
+        const perms = PERMISSIONS[roleStr as keyof typeof PERMISSIONS];
         if (!perms) continue;
 
         const moduleKey = module.toLowerCase() as keyof typeof perms;
         const modulePerms = perms[moduleKey];
-        if (modulePerms && modulePerms.includes(ability)) {
+        
+        if (modulePerms && (modulePerms.includes(ability) || modulePerms.includes('*'))) {
             return true;
         }
     }

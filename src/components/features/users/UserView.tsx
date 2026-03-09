@@ -189,9 +189,24 @@ export default function UserView() {
 
     try {
       const localUser = JSON.parse(localUserStr);
-      // Determine what role string is set (different backends may use role, roles, or position)
-      const roles = localUser.role || localUser.roles || localUser.position || [];
-      const roleList = Array.isArray(roles) ? roles.map((r: string) => String(r).toLowerCase()) : [String(roles).toLowerCase()];
+      let rolesArray: string[] = [];
+
+      // Priority 1: User Roles Array
+      if (Array.isArray(localUser.roles) && localUser.roles.length > 0) {
+        rolesArray = localUser.roles.map(String);
+      } 
+      // Priority 2: User Position
+      else if (localUser.position) {
+        rolesArray = typeof localUser.position === 'string' && localUser.position.includes(',') 
+          ? localUser.position.split(',').map((r: string) => r.trim()) 
+          : [String(localUser.position)];
+      }
+      // Priority 3: Legacy Role
+      else if (localUser.role) {
+        rolesArray = Array.isArray(localUser.role) ? localUser.role.map(String) : [String(localUser.role)];
+      }
+
+      const roleList = rolesArray.map((r: string) => r.toLowerCase().trim()).filter(Boolean);
 
       const canRead = hasPermission(roleList, 'User', 'R');
       setCanAdd(hasPermission(roleList, 'User', 'C'));
@@ -338,8 +353,7 @@ export default function UserView() {
             <motion.h1
               initial={{ opacity: 0, x: -20 }}
               animate={{ opacity: 1, x: 0 }}
-              className="text-4xl font-black text-zinc-900 tracking-tight"
-            >
+              className="text-4xl font-black text-zinc-900 tracking-tight">
               Manajemen <span className="text-baznas-green">Pengguna</span>
             </motion.h1>
             <p className="text-zinc-500 font-medium">
@@ -350,8 +364,7 @@ export default function UserView() {
           {canAdd && (
             <Button
               onClick={handleAdd}
-              className="gap-2 rounded-lg px-6 bg-baznas-green hover:bg-baznas-green/90 text-white font-bold h-11"
-            >
+              className="gap-2 rounded-lg px-6 bg-baznas-green hover:bg-baznas-green/90 text-white font-bold h-11">
               <UserPlus className="h-5 w-5" />
               Tambah Pengguna
             </Button>
@@ -428,7 +441,7 @@ export default function UserView() {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse table-fixed">
             <thead>
-              <tr className="bg-zinc-50/50 border-b border-zinc-100">
+              <tr className="bg-baznas-green-20 border-b border-zinc-100">
                 <th className="px-6 py-4 text-[11px] font-black text-zinc-400 uppercase tracking-widest text-center w-[400px]">Pengguna</th>
                 <th className="px-6 py-4 text-[11px] font-black text-zinc-400 uppercase tracking-widest text-center w-[180px]">Peran</th>
                 <th className="px-6 py-4 text-[11px] font-black text-zinc-400 uppercase tracking-widest text-center w-[160px]">Status</th>

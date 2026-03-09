@@ -14,8 +14,8 @@ import {
   CheckCircle2,
   XCircle,
   Download,
-  MoreVertical,
   ChevronRight,
+  ChevronLeft,
   AlertCircle
 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
@@ -34,12 +34,14 @@ type Pengajuan = {
   document_number: string | null;
   submitter_id: number;
   division: string;
+  type: string;
+  document_url: string | null;
   status: string;
   submitted_at: string;
   reviewed_at: string | null;
   approved_at: string | null;
   reviewer_notes: string | null;
-  submitter_username: string; // From join
+  submitter_name: string;
 };
 
 export default function PermohonanView() {
@@ -52,6 +54,8 @@ export default function PermohonanView() {
   const [canUpdate, setCanUpdate] = useState(false);
   const [canDelete, setCanDelete] = useState(false);
   const [currentUserRoles, setCurrentUserRoles] = useState<string[]>([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
 
   const fetchPengajuans = async () => {
     try {
@@ -60,7 +64,8 @@ export default function PermohonanView() {
       if (response.data && response.data.data) {
         setPengajuans(response.data.data.items || response.data.data);
       }
-    } catch (err: any) {
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { message?: string } }; message?: string };
       setError(err.response?.data?.message || err.message || "Failed to load pengajuan data.");
     } finally {
       setLoading(false);
@@ -77,30 +82,47 @@ export default function PermohonanView() {
 
     try {
       const localUser = JSON.parse(localUserStr);
-      const roles = localUser.role || localUser.roles || localUser.position || [];
-      const roleList = Array.isArray(roles) ? roles.map((r: string) => String(r).toLowerCase()) : [String(roles).toLowerCase()];
-      setCurrentUserRoles(roleList);
+      let rolesArray: string[] = [];
 
+      // Priority 1: User Roles Array (from backend user_roles table)
+      if (Array.isArray(localUser.roles) && localUser.roles.length > 0) {
+        rolesArray = localUser.roles.map(String);
+      } 
+      // Priority 2: User Position (field from users table)
+      else if (localUser.position) {
+        rolesArray = typeof localUser.position === 'string' && localUser.position.includes(',') 
+          ? localUser.position.split(',').map(r => r.trim()) 
+          : [String(localUser.position)];
+      }
+      // Priority 3: Legacy Role field
+      else if (localUser.role) {
+        rolesArray = Array.isArray(localUser.role) ? localUser.role.map(String) : [String(localUser.role)];
+      }
+
+      const roleList = rolesArray.map((r: string) => r.toLowerCase().trim()).filter(Boolean);
+      setCurrentUserRoles(roleList);
+ 
       const canRead = hasPermission(roleList, 'Permohonan', 'R');
       setCanCreate(hasPermission(roleList, 'Permohonan', 'C'));
       setCanUpdate(hasPermission(roleList, 'Permohonan', 'U'));
       setCanDelete(hasPermission(roleList, 'Permohonan', 'D'));
-
+ 
       if (canRead) {
         fetchPengajuans();
       } else {
-        setError("Akses Ditolak. Anda tidak memiliki izin membaca data permohonan.");
+        const detectedRoles = roleList.length > 0 ? roleList.join(', ') : 'Tidak ada role terdeteksi';
+        setError(`Akses Ditolak. Role [${detectedRoles}] tidak memiliki izin membaca data permohonan.`);
         setLoading(false);
       }
     } catch (e) {
-      setError("Akses Ditolak. Sesi tidak valid.");
+      setError("Akses Ditolak. Sesi tidak valid atau format data user salah.");
       setLoading(false);
     }
   }, []);
 
   const stats = [
     { label: "Total SOP", value: pengajuans.length.toString(), icon: FileText, color: "text-zinc-600", bg: "bg-zinc-100" },
-    { label: "Sedang Diproses", value: pengajuans.filter(p => p.status === 'submitted').length.toString(), icon: Clock, color: "text-baznas-yellow", bg: "bg-baznas-yellow-20" },
+    { label: "Sedang Diproses", value: pengajuans.filter(p => p.status === 'submitted' || p.status === 'proceed').length.toString(), icon: Clock, color: "text-baznas-yellow", bg: "bg-baznas-yellow-20" },
     { label: "Sudah Selesai", value: pengajuans.filter(p => p.status === 'approved').length.toString(), icon: CheckCircle2, color: "text-baznas-green", bg: "bg-baznas-green-20" },
     { label: "Ditolak/Revisi", value: pengajuans.filter(p => p.status === 'declined').length.toString(), icon: XCircle, color: "text-red-600", bg: "bg-red-50" },
   ];
@@ -109,6 +131,12 @@ export default function PermohonanView() {
     const term = searchTerm.toLowerCase();
     return p.title.toLowerCase().includes(term) || (p.document_number && p.document_number.toLowerCase().includes(term));
   });
+
+  // Pagination Logic
+  const totalItems = filteredPengajuans.length;
+  const totalPages = Math.ceil(totalItems / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const paginatedPengajuans = filteredPengajuans.slice(startIndex, startIndex + itemsPerPage);
 
   return (
     <div className="space-y-10 pb-10">
@@ -210,13 +238,18 @@ export default function PermohonanView() {
         <Card className="p-0 overflow-hidden border-zinc-100 shadow-xl shadow-zinc-200/40">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-zinc-50 border-b border-zinc-100">
+              <thead className="bg-baznas-green-20">
+                <tr className="border-b border-zinc-100">
+                  <th className="px-6 py-4 text-[11px] font-black text-zinc-400 uppercase tracking-widest text-center">Judul SOP</th>
                   <th className="px-6 py-4 text-[11px] font-black text-zinc-400 uppercase tracking-widest text-center">Tipe & Prioritas</th>
                   <th className="px-6 py-4 text-[11px] font-black text-zinc-400 uppercase tracking-widest text-center">Status</th>
 
-                  {/* Kolom Aksi HANYA muncul untuk Kadiv, Direktur, atau Amil pembuatnya */}
-                  {(currentUserRoles.includes('kepala_divisi') || currentUserRoles.includes('direktur') || currentUserRoles.includes('amil')) && (
+                  {/* Kolom Aksi muncul untuk Kadiv, Direktur, Amil, atau Staff */}
+                  {(currentUserRoles.includes('kepala_divisi') || 
+                    currentUserRoles.includes('direktur') || 
+                    currentUserRoles.includes('amil') || 
+                    currentUserRoles.includes('staff') || 
+                    currentUserRoles.includes('staf_sisdur')) && (
                     <th className="px-6 py-4 text-[11px] font-black text-zinc-400 uppercase tracking-widest text-center">Aksi / Review</th>
                   )}
                 </tr>
@@ -229,10 +262,10 @@ export default function PermohonanView() {
                 ) : filteredPengajuans.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="px-6 py-10 text-center text-zinc-500 font-medium">Belum ada pengajuan.</td>
-                  </tr>
-                ) : (
-                  filteredPengajuans.map((app, i) => (
-                    <motion.tr
+                </tr>
+              ) : (
+                paginatedPengajuans.map((app, i) => (
+                  <motion.tr
                       key={app.id}
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1 }}
@@ -249,20 +282,27 @@ export default function PermohonanView() {
                             {app.title}
                           </span>
                           <div className="flex items-center gap-2 mt-1 text-[11px] text-zinc-400 font-bold uppercase tracking-wider">
-                            <span className="text-zinc-800 text-xs">Oleh: {app.submitter_username || `ID ${app.submitter_id}`}</span>
+                            <span className="text-zinc-800 text-xs">Oleh: {app.submitter_name || `ID ${app.submitter_id}`}</span>
                           </div>
                         </div>
                       </td>
                       <td className="px-6 py-5 text-center">
-                        <span className="text-xs font-bold text-zinc-600 bg-zinc-100 px-3 py-1 rounded-full">{app.division}</span>
+                        <div className="flex flex-col items-center gap-1">
+                          <span className="text-xs font-bold text-baznas-green bg-baznas-green/10 px-3 py-1 rounded-full">{app.type}</span>
+                          <span className="text-[10px] font-medium text-zinc-400 uppercase tracking-tighter">{app.division}</span>
+                        </div>
                       </td>
                       <td className="px-6 py-5 text-center">
-                        <Badge variant={app.status === 'approved' ? 'success' : app.status === 'declined' ? 'error' : app.status === 'draft' ? 'warning' : 'diproses'}>
+                        <Badge variant={app.status === 'approved' ? 'success' : app.status === 'declined' ? 'error' : app.status === 'draft' ? 'warning' : app.status === 'proceed' ? 'proceed' : 'diproses'}>
                           {app.status.toUpperCase()}
                         </Badge>
                       </td>
-                      {/* Sel Aksi HANYA dirender jika user punya hak */}
-                      {(currentUserRoles.includes('kepala_divisi') || currentUserRoles.includes('direktur') || currentUserRoles.includes('amil')) && (
+                      {/* Sel Aksi dirender jika user punya hak */}
+                      {(currentUserRoles.includes('kepala_divisi') || 
+                        currentUserRoles.includes('direktur') || 
+                        currentUserRoles.includes('amil') || 
+                        currentUserRoles.includes('staff') || 
+                        currentUserRoles.includes('staf_sisdur')) && (
                         <td className="px-6 py-5 text-center">
                           <div className="flex items-center justify-center gap-2 transition-all">
 
@@ -283,8 +323,12 @@ export default function PermohonanView() {
                               </Link>
                             )}
 
-                            {/* Tombol Edit/Delete: HANYA untuk Amil (pemilik dokumen) & status belum diapprove */}
-                            {currentUserRoles.includes('amil') && app.status === 'diproses' && (
+                            {/* Tombol Edit/Delete: Untuk Amil (pemilik), Staff, Kadiv, Direktur */}
+                            {((currentUserRoles.includes('amil') && app.status === 'diproses') || 
+                              currentUserRoles.includes('staff') || 
+                              currentUserRoles.includes('staf_sisdur') || 
+                              currentUserRoles.includes('kepala_divisi') || 
+                              currentUserRoles.includes('direktur')) && (
                               <>
                                 <Link href={`/permohonan/update/${app.id || app.uuid}`}>
                                   <Button variant="ghost" size="sm" className="h-9 w-9 p-0 rounded-xl hover:bg-zinc-100 bg-white shadow-sm border border-zinc-100">
@@ -307,16 +351,45 @@ export default function PermohonanView() {
           </div>
 
           {/* Footer Pagination */}
-          <div className="p-5 bg-zinc-50/50 border-t border-zinc-100 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <p className="text-[11px] font-bold text-zinc-400 uppercase tracking-widest pl-2">
-              Menampilkan <span className="text-zinc-900">5</span> dari <span className="text-zinc-900">124</span> Permohonan
-            </p>
-            <div className="flex gap-2">
-              <Button disabled variant="outline" size="sm" className="rounded-xl h-10 px-4 text-xs font-black border-zinc-200">
-                Sebelumnya
+          <div className="p-6 bg-white border-t border-zinc-100 flex flex-col md:flex-row items-center justify-between gap-6">
+            <div className="flex flex-col">
+              <p className="text-[12px] font-black text-zinc-400 tracking-tight">
+                Menampilkan <span className="text-zinc-400">{totalItems === 0 ? 0 : `${startIndex + 1}-${Math.min(startIndex + itemsPerPage, totalItems)}`}</span> dari <span className="text-zinc-400">{totalItems}</span> Data
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Button
+                disabled={currentPage === 1}
+                variant="ghost"
+                className="h-10 w-10 p-0 rounded-lg border border-zinc-100 disabled:opacity-30 hover:bg-zinc-50 transition-all cursor-pointer"
+                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+              >
+                <ChevronLeft className="h-4 w-4 text-zinc-600" />
               </Button>
-              <Button variant="outline" size="sm" className="rounded-xl h-10 px-4 text-xs font-black border-zinc-200 group">
-                Selanjutnya <ChevronRight className="h-3 w-3 ml-1 group-hover:translate-x-1 transition-transform" />
+
+              <div className="flex items-center gap-1.5 px-2">
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                  <button
+                    key={page}
+                    onClick={() => setCurrentPage(page)}
+                    className={`h-10 w-10 rounded-lg text-xs font-black transition-all transform active:scale-90 cursor-pointer ${currentPage === page
+                      ? 'bg-baznas-green text-white shadow-lg shadow-baznas-green/20 scale-110'
+                      : 'text-zinc-400 hover:bg-zinc-50 hover:text-zinc-600'
+                      }`}
+                  >
+                    {page}
+                  </button>
+                ))}
+              </div>
+
+              <Button
+                disabled={currentPage === totalPages || totalPages === 0}
+                variant="ghost"
+                className="h-10 w-10 p-0 rounded-lg border border-zinc-100 disabled:opacity-30 hover:bg-zinc-50 transition-all cursor-pointer"
+                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+              >
+                <ChevronRight className="h-4 w-4 text-zinc-600" />
               </Button>
             </div>
           </div>

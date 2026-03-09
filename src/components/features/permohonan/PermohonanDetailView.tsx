@@ -25,13 +25,15 @@ type PengajuanDetail = {
   document_number: string | null;
   submitter_id: number;
   division: string;
+  type: string;
+  document_url: string | null;
   status: string;
   submitted_at: string;
   reviewed_at: string | null;
   approved_at: string | null;
   reviewer_notes: string | null;
-  submitter_username: string;
-  riwayat?: any[];
+  submitter_name: string;
+  riwayat?: { id: number; status: string; created_at: string; notes: string }[];
 };
 
 export default function PermohonanDetailView() {
@@ -55,8 +57,24 @@ export default function PermohonanDetailView() {
       return;
     }
     const localUser = JSON.parse(localUserStr);
-    const roles = localUser.role || localUser.roles || localUser.position || [];
-    const roleList = Array.isArray(roles) ? roles.map((r: string) => String(r).toLowerCase()) : [String(roles).toLowerCase()];
+    let rolesArray: string[] = [];
+
+    // Priority 1: User Roles Array
+    if (Array.isArray(localUser.roles) && localUser.roles.length > 0) {
+      rolesArray = localUser.roles.map(String);
+    }
+    // Priority 2: User Position
+    else if (localUser.position) {
+      rolesArray = typeof localUser.position === 'string' && localUser.position.includes(',')
+        ? localUser.position.split(',').map((r: string) => r.trim())
+        : [String(localUser.position)];
+    }
+    // Priority 3: Legacy Role
+    else if (localUser.role) {
+      rolesArray = Array.isArray(localUser.role) ? localUser.role.map(String) : [String(localUser.role)];
+    }
+
+    const roleList = rolesArray.map((r: string) => r.toLowerCase().trim()).filter(Boolean);
     setCurrentUserRoles(roleList);
 
     if (!hasPermission(roleList, 'Permohonan', 'R')) {
@@ -67,9 +85,10 @@ export default function PermohonanDetailView() {
     const fetchDetail = async () => {
       try {
         setLoading(true);
-        const response = await api.get(`/pengajuan/detail/${id}`);
+        const response = await api.get<{ data: PengajuanDetail }>(`/pengajuan/detail/${id}`);
         setDetail(response.data.data);
-      } catch (err: any) {
+      } catch (error: unknown) {
+        const err = error as { response?: { data?: { message?: string } }; message?: string };
         setError(err.response?.data?.message || err.message || "Gagal memuat detail pengajuan");
       } finally {
         setLoading(false);
@@ -77,6 +96,45 @@ export default function PermohonanDetailView() {
     };
     if (id && hasAccess) fetchDetail();
   }, [id, hasAccess]);
+
+  const getDocumentUrl = (path: string | null) => {
+    if (!path) return "#";
+    
+    // Attempt to get API URL from env, or fallback to dynamic detection
+    let baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+    
+    // Clean up baseUrl: remove trailing slash if present
+    baseUrl = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
+    
+    // Ensure path starts with /
+    const cleanPath = path.startsWith('/') ? path : `/${path}`;
+    
+    return `${baseUrl}${cleanPath}`;
+  };
+
+  const handleDownload = async (url: string, filename: string) => {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('Network response was not ok');
+      
+      const blob = await response.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.setAttribute('download', filename);
+      document.body.appendChild(link);
+      link.click();
+      
+      // Cleanup
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(blobUrl);
+    } catch (error) {
+      console.error('Download failed:', error);
+      // Fallback to simple open if fetch fails
+      window.open(url, '_blank');
+    }
+  };
 
   const handleApproval = async (action: 'approve' | 'decline') => {
     const notes = prompt("Masukkan catatan (wajib):");
@@ -86,7 +144,23 @@ export default function PermohonanDetailView() {
       await api.patch(`/pengajuan/${action}/${params.id}`, { notes });
       alert(`SOP berhasil di-${action}`);
       router.push('/permohonan');
-    } catch (error: any) {
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { message?: string } }; message?: string };
+      alert(`Gagal memproses: ${error.response?.data?.message || error.message}`);
+      setLoading(false);
+    }
+  };
+
+  const handleStaffAction = async (action: 'proceed' | 'reject') => {
+    const notes = prompt(`Masukkan catatan untuk ${action} (wajib):`);
+    if (!notes) return;
+    try {
+      setLoading(true);
+      await api.patch(`/pengajuan/${action}/${params.id}`, { notes });
+      alert(`SOP berhasil di-${action}`);
+      router.push('/permohonan');
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { message?: string } }; message?: string };
       alert(`Gagal memproses: ${error.response?.data?.message || error.message}`);
       setLoading(false);
     }
@@ -167,7 +241,16 @@ export default function PermohonanDetailView() {
               </Button>
             </Link>
           )}
-          <Button className="gap-2 rounded-lg px-6 bg-red-600 hover:bg-red-700 text-white shadow-lg shadow-red-600/20 font-black h-11">
+          <Button 
+            onClick={async () => {
+              if (detail.document_url) {
+                await handleDownload(getDocumentUrl(detail.document_url), `${detail.title.replace(/\s+/g, '_')}_SOP.pdf`);
+              } else {
+                alert("Tidak ada lampiran PDF untuk pengajuan ini.");
+              }
+            }}
+            className="gap-2 rounded-lg px-6 bg-red-600 hover:bg-red-700 text-white shadow-lg shadow-red-600/20 font-black h-11"
+          >
             <FileText className="h-4 w-4" />
             PDF
           </Button>
@@ -186,15 +269,15 @@ export default function PermohonanDetailView() {
               </div>
 
               <div className="space-y-1">
-                <p className="text-[10px] font-black text-zinc-400 uppercase tracking-widest leading-loose">DIVISI / DEPARTEMEN</p>
-                <p className="text-zinc-600 font-medium leading-relaxed">
-                  {detail.division}
-                </p>
+                <p className="text-[10px] font-black text-zinc-400 uppercase tracking-widest leading-loose">TANGGAL PENGAJUAN</p>
+                <h6 className="text-lg font-black text-zinc-600 tracking-tight">
+                  {new Date(detail.submitted_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
+                </h6>
               </div>
 
               <div className="space-y-1">
-                <p className="text-[10px] font-black text-zinc-400 uppercase tracking-widest leading-loose">JENIS</p>
-                <h6 className="text-lg font-black text-zinc-600 tracking-tight">Standar Operational Procedure</h6>
+                <p className="text-[10px] font-black text-zinc-400 uppercase tracking-widest leading-loose">KATEGORI DOKUMEN</p>
+                <h6 className="text-lg font-black text-zinc-600 tracking-tight">Standard Operating Procedure (SOP)</h6>
               </div>
 
               <div className="space-y-1">
@@ -206,8 +289,14 @@ export default function PermohonanDetailView() {
             {/* Column 2 */}
             <div className="space-y-8">
               <div className="space-y-1">
-                <p className="text-[10px] font-black text-zinc-400 uppercase tracking-widest">JUDUL</p>
-                <h3 className="text-xl font-black text-zinc-800 tracking-tight">{detail.title}</h3>
+                <p className="text-[10px] font-black text-zinc-400 uppercase tracking-widest leading-loose">JUDUL & TIPE</p>
+                <div className="flex items-center gap-3">
+                  <h3 className="text-xl font-black text-zinc-800 tracking-tight">{detail.title}</h3>
+                  <div className="flex flex-col items-center">
+                    <Badge variant="diproses" className="bg-baznas-green/10 text-baznas-green border-none">{detail.type}</Badge>
+                    <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-tighter mt-1">{detail.division}</span>
+                  </div>
+                </div>
               </div>
 
               <div className="space-y-1">
@@ -220,7 +309,7 @@ export default function PermohonanDetailView() {
               <div className="space-y-1">
                 <p className="text-[10px] font-black text-zinc-400 uppercase tracking-widest leading-loose">STATUS</p>
                 <div className="pt-1">
-                  <Badge variant={detail.status === 'approved' ? 'success' : detail.status === 'declined' ? 'error' : detail.status === 'draft' ? 'warning' : 'diproses'}>
+                  <Badge variant={detail.status === 'approved' ? 'success' : detail.status === 'declined' ? 'error' : detail.status === 'draft' ? 'warning' : detail.status === 'proceed' ? 'proceed' : 'diproses'}>
                     {(detail.status || "diproses").toUpperCase()}
                   </Badge>
                 </div>
@@ -228,7 +317,7 @@ export default function PermohonanDetailView() {
 
               <div className="space-y-1">
                 <p className="text-[10px] font-black text-zinc-400 uppercase tracking-widest leading-loose">PENGAJU</p>
-                <h6 className="text-lg font-black text-zinc-600 tracking-tight">{detail.submitter_username || `ID Pengaju: ${detail.submitter_id}`}</h6>
+                <h6 className="text-lg font-black text-zinc-600 tracking-tight">{detail.submitter_name || `ID Pengaju: ${detail.submitter_id}`}</h6>
               </div>
             </div>
           </div>
@@ -249,13 +338,16 @@ export default function PermohonanDetailView() {
               <div className="space-y-1">
                 <p className="text-[10px] font-black text-zinc-400 uppercase tracking-widest leading-loose">STATUS APPROVAL</p>
                 <div className="pt-1">
-                  <Badge variant={detail.status === 'approved' ? 'success' : 'error'}>{(detail.status || "diproses").toUpperCase()}</Badge>
+                  <Badge variant={detail.status === 'approved' ? 'success' : detail.status === 'proceed' ? 'proceed' : 'error'}>
+                    {(detail.status || "diproses").toUpperCase()}</Badge>
                 </div>
               </div>
               <div className="space-y-1">
                 <p className="text-[10px] font-black text-zinc-400 uppercase tracking-widest leading-loose">DISETUJUI / DITOLAK TANGGAL</p>
                 <p className="text-xs font-bold text-zinc-600 mt-1">
-                  {detail.approved_at ? new Date(detail.approved_at).toLocaleString('id-ID') : '-'}
+                  {detail.status === 'approved' 
+                    ? (detail.approved_at ? new Date(detail.approved_at).toLocaleString('id-ID') : '-')
+                    : (detail.reviewed_at ? new Date(detail.reviewed_at).toLocaleString('id-ID') : '-')}
                 </p>
               </div>
               {detail.reviewer_notes && (
@@ -271,7 +363,7 @@ export default function PermohonanDetailView() {
 
       {/* Tombol Approval HANYA muncul buat Kadiv / Direktur kalau statusnya masih nunggu dia */}
       {(currentUserRoles.includes('kepala_divisi') || currentUserRoles.includes('direktur') || currentUserRoles.includes('admin')) &&
-        detail.status !== 'approved' && detail.status !== 'declined' && (
+        (detail.status === 'submitted' || detail.status === 'proceed') && (
           <motion.div variants={itemVariants} className="flex gap-4 mt-8">
             <Button
               onClick={() => handleApproval('approve')}
@@ -288,13 +380,32 @@ export default function PermohonanDetailView() {
           </motion.div>
         )}
 
+      {/* Tombol Staff: Process & Reject */}
+      {(currentUserRoles.includes('staff') || currentUserRoles.includes('staf_sisdur')) &&
+        detail.status === 'submitted' && (
+          <motion.div variants={itemVariants} className="flex gap-4 mt-8">
+            <Button
+              onClick={() => handleStaffAction('proceed')}
+              className="bg-baznas-green hover:bg-baznas-green/90 text-white px-8 py-2 font-bold h-12 rounded-lg shadow-lg shadow-baznas-green/20"
+            >
+              Process
+            </Button>
+            <Button
+              onClick={() => handleStaffAction('reject')}
+              className="bg-red-600 hover:bg-red-700 text-white px-8 py-2 font-bold h-12 rounded-lg shadow-lg shadow-red-600/20"
+            >
+              Reject
+            </Button>
+          </motion.div>
+        )}
+
       {/* Tampilan Riwayat (History) */}
       {detail.riwayat && detail.riwayat.length > 0 && (
         <motion.div variants={itemVariants} className="space-y-4">
           <h2 className="text-xl font-black text-zinc-900 tracking-tight">Riwayat Perjalanan SOP</h2>
           <Card className="p-6 md:p-8 shadow-xl shadow-zinc-200/50 border-zinc-100 relative overflow-hidden rounded-lg bg-white">
             <ol className="relative border-l border-zinc-200 ml-3 space-y-6">
-              {detail.riwayat.map((r: any) => (
+              {detail.riwayat.map((r) => (
                 <li key={r.id} className="ml-6">
                   <span className="absolute flex items-center justify-center w-6 h-6 bg-baznas-green/20 rounded-full -left-3 ring-4 ring-white">
                     <div className="w-2 h-2 rounded-full bg-baznas-green" />
@@ -324,9 +435,29 @@ export default function PermohonanDetailView() {
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-50">
-              <tr>
-                <td colSpan={3} className="px-6 py-8 text-sm font-medium text-zinc-400 text-center italic">Belum ada lampiran dokumen untuk pengajuan ini.</td>
-              </tr>
+              {detail.document_url ? (
+                <tr className="hover:bg-zinc-50/50 transition-colors">
+                  <td className="px-6 py-4 text-sm font-medium text-zinc-600 text-center">1</td>
+                  <td className="px-6 py-4 text-sm font-bold text-zinc-800 text-center">{detail.document_number || "-"}</td>
+                  <td className="px-6 py-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium text-zinc-700">{detail.title}_SOP_Document</span>
+                      <a 
+                        href={getDocumentUrl(detail.document_url)} 
+                        target="_blank" 
+                        rel="noopener noreferrer"
+                        className="text-baznas-green hover:underline font-bold text-xs"
+                      >
+                        Lihat Dokumen
+                      </a>
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                <tr>
+                  <td colSpan={3} className="px-6 py-8 text-sm font-medium text-zinc-400 text-center italic">Belum ada lampiran dokumen untuk pengajuan ini.</td>
+                </tr>
+              )}
             </tbody>
           </table>
         </Card>

@@ -7,8 +7,16 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Loader2, Bell, CheckCircle2 } from "lucide-react";
 
+interface Notification {
+    id: number;
+    title: string;
+    message: string;
+    is_read: string;
+    created_at?: string;
+}
+
 export default function NotifikasiView() {
-    const [notifs, setNotifs] = useState<any[]>([]);
+    const [notifs, setNotifs] = useState<Notification[]>([]);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
@@ -58,7 +66,7 @@ export default function NotifikasiView() {
                 </Card>
             ) : (
                 <div className="space-y-4">
-                    {notifs.map((n: any) => (
+                    {notifs.map((n) => (
                         <Card
                             key={n.id}
                             className={`p-5 transition-all flex flex-col sm:flex-row gap-4 sm:items-center justify-between shadow-sm border ${n.is_read === '0' ? 'bg-baznas-green/5 outline outline-1 outline-baznas-green/20' : 'bg-white border-zinc-100'}`}

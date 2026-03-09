@@ -15,7 +15,6 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Modal } from "@/components/ui/Modal";
 import api from "@/lib/api";
 import { hasPermission } from "@/types";
 
@@ -78,6 +77,7 @@ export default function PermohonanForm() {
         title: formData.title,
         description: formData.purpose + "\n\n" + formData.description,
         division: formData.division || formData.kedeputian || "Umum",
+        type: formData.type,
         submitterId: localUser?.id || localUser?.user_id || 1,
         documentUrl: fileUrlDariServer
       };
@@ -85,7 +85,8 @@ export default function PermohonanForm() {
       await api.post('/pengajuan/submit', payload);
       alert("Pengajuan SOP & File Berhasil Diunggah!");
       router.push("/permohonan");
-    } catch (err: any) {
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { message?: string } }; message?: string };
       setError(err.response?.data?.message || err.message || "Gagal mengajukan SOP");
     } finally {
       setLoading(false);
@@ -136,7 +137,7 @@ export default function PermohonanForm() {
                 value={formData.title}
                 onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                 placeholder="Masukkan judul SOP..."
-                className="w-full px-5 py-4 bg-zinc-50/50 border border-zinc-100 rounded-lg outline-none focus:ring-4 focus:ring-baznas-green/5 focus:border-baznas-green transition-all font-medium placeholder:text-zinc-300"
+                className="w-full px-5 py-4 bg-zinc-50/50 border border-zinc-300 rounded-lg outline-none focus:ring-4 focus:ring-baznas-green/5 focus:border-baznas-green transition-all font-medium placeholder:text-zinc-400"
                 style={{ height: '52px' }}
               />
             </div>
@@ -151,7 +152,7 @@ export default function PermohonanForm() {
                   value={formData.purpose}
                   onChange={(e) => setFormData({ ...formData, purpose: e.target.value })}
                   placeholder="Masukkan tujuan pengajuan SOP..."
-                  className="w-full px-5 py-4 bg-zinc-50/50 border border-zinc-100 rounded-lg outline-none focus:ring-4 focus:ring-baznas-green/5 focus:border-baznas-green transition-all font-medium placeholder:text-zinc-300 resize-none"
+                  className="w-full px-5 py-4 bg-zinc-50/50 border border-zinc-300 rounded-lg outline-none focus:ring-4 focus:ring-baznas-green/5 focus:border-baznas-green transition-all font-medium placeholder:text-zinc-400 resize-none"
                 />
               </div>
               <div className="space-y-2">
@@ -162,7 +163,7 @@ export default function PermohonanForm() {
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   placeholder="Masukkan deskripsi detail SOP..."
-                  className="w-full px-5 py-4 bg-zinc-50/50 border border-zinc-100 rounded-lg outline-none focus:ring-4 focus:ring-baznas-green/5 focus:border-baznas-green transition-all font-medium placeholder:text-zinc-300 resize-none"
+                  className="w-full px-5 py-4 bg-zinc-50/50 border border-zinc-300 rounded-lg outline-none focus:ring-4 focus:ring-baznas-green/5 focus:border-baznas-green transition-all font-medium placeholder:text-zinc-400 resize-none"
                 />
               </div>
             </div>
@@ -173,7 +174,7 @@ export default function PermohonanForm() {
                 Dokumen SOP (PDF/DOC)
               </label>
               <div className="flex items-center justify-center w-full">
-                <label className="flex flex-col items-center justify-center w-full h-40 border-2 border-zinc-200 border-dashed rounded-xl cursor-pointer bg-zinc-50 hover:bg-zinc-100 transition-colors">
+                <label className="flex flex-col items-center justify-center w-full h-40 border-2 border-zinc-300 border-dashed rounded-xl cursor-pointer bg-zinc-50 hover:bg-zinc-200 transition-colors">
                   <div className="flex flex-col items-center justify-center pt-5 pb-6">
                     <Upload className="w-8 h-8 mb-3 text-zinc-400" />
                     <p className="mb-2 text-sm text-zinc-500 font-bold">
@@ -210,7 +211,7 @@ export default function PermohonanForm() {
                   <select
                     value={formData.type}
                     onChange={(e) => setFormData({ ...formData, type: e.target.value })}
-                    className="w-full h-[52px] px-4 bg-zinc-50/50 border border-zinc-100 rounded-lg outline-none focus:ring-2 focus:ring-baznas-green/20 focus:border-baznas-green transition-all font-semibold text-zinc-700 appearance-none cursor-pointer"
+                    className="w-full h-[52px] px-4 bg-zinc-50/50 border border-zinc-300 rounded-lg outline-none focus:ring-2 focus:ring-baznas-green/20 focus:border-baznas-green transition-all font-semibold text-zinc-700 appearance-none cursor-pointer"
                   >
                     <option value="Baru">Baru</option>
                     <option value="Revisi">Revisi</option>
@@ -226,7 +227,7 @@ export default function PermohonanForm() {
                   <select
                     value={formData.kedeputian}
                     onChange={(e) => setFormData({ ...formData, kedeputian: e.target.value })}
-                    className="w-full h-[52px] px-4 bg-zinc-50/50 border border-zinc-100 rounded-lg outline-none focus:ring-2 focus:ring-baznas-green/20 focus:border-baznas-green transition-all font-semibold text-zinc-700 appearance-none cursor-pointer"
+                    className="w-full h-[52px] px-4 bg-zinc-50/50 border border-zinc-300 rounded-lg outline-none focus:ring-2 focus:ring-baznas-green/20 focus:border-baznas-green transition-all font-semibold text-zinc-700 appearance-none cursor-pointer"
                   >
                     <option value="" disabled>Pilih Kedeputian</option>
                     <option value="Kedeputian I">Kedeputian I</option>
@@ -242,7 +243,7 @@ export default function PermohonanForm() {
                   <select
                     value={formData.division}
                     onChange={(e) => setFormData({ ...formData, division: e.target.value })}
-                    className="w-full h-[52px] px-4 bg-zinc-50/50 border border-zinc-100 rounded-lg outline-none focus:ring-2 focus:ring-baznas-green/20 focus:border-baznas-green transition-all font-semibold text-zinc-700 appearance-none cursor-pointer"
+                    className="w-full h-[52px] px-4 bg-zinc-50/50 border border-zinc-300 rounded-lg outline-none focus:ring-2 focus:ring-baznas-green/20 focus:border-baznas-green transition-all font-semibold text-zinc-700 appearance-none cursor-pointer"
                   >
                     <option value="" disabled>Pilih Divisi</option>
                     <option value="Divisi IT">Divisi IT</option>

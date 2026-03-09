@@ -4,6 +4,9 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "SOP Digital BAZNAS",
   description: "Sistem Operasional Prosedur Digital BAZNAS",
+  icons: {
+    icon: "/favicon.png",
+  },
 };
 
 export default function RootLayout({
@@ -13,7 +16,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="antialiased bg-zinc-50 font-premium">
+      <body 
+        className="antialiased bg-zinc-50 font-premium"
+        suppressHydrationWarning
+      >
         {children}
       </body>
     </html>

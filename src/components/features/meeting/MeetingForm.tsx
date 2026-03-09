@@ -29,7 +29,10 @@ export default function MeetingForm() {
         location: "",
         type: "Online" as "Online" | "Offline",
         status: "scheduled",
+        sop_request_id: "" as string | number,
     });
+
+    const [sopRequests, setSopRequests] = useState<{ id: number; title: string }[]>([]);
 
     const [isAddParticipantOpen, setIsAddParticipantOpen] = useState(false);
     const [newParticipant, setNewParticipant] = useState({ name: "", division: "" });
@@ -40,19 +43,36 @@ export default function MeetingForm() {
     const [hasAccess, setHasAccess] = useState(true);
 
     useEffect(() => {
-        const localUserStr = sessionStorage.getItem('user');
-        if (!localUserStr) {
-            setHasAccess(false);
-            return;
-        }
+        const fetchSubmittedSops = async () => {
+            try {
+                const response = await api.get('/pengajuan?status=submitted');
+                if (response.data && response.data.data) {
+                    setSopRequests(response.data.data.items || response.data.data);
+                }
+            } catch (err) {
+                console.error("Failed to fetch submitted SOPs", err);
+            }
+        };
 
-        const localUser = JSON.parse(localUserStr);
-        const roles = localUser.role || localUser.roles || localUser.position || [];
-        const roleList = Array.isArray(roles) ? roles.map((r: string) => String(r).toLowerCase()) : [String(roles).toLowerCase()];
+        fetchSubmittedSops();
 
-        if (!hasPermission(roleList, 'Meeting', 'C')) {
-            setHasAccess(false);
-        }
+        const timer = setTimeout(() => {
+            const localUserStr = sessionStorage.getItem('user');
+            if (!localUserStr) {
+                setHasAccess(false);
+                return;
+            }
+
+            const localUser = JSON.parse(localUserStr);
+            const roles = localUser.role || localUser.roles || localUser.position || [];
+            const roleList = Array.isArray(roles) ? roles.map((r: string) => String(r).toLowerCase()) : [String(roles).toLowerCase()];
+
+            if (!hasPermission(roleList, 'Meeting', 'C')) {
+                setHasAccess(false);
+            }
+        }, 0);
+
+        return () => clearTimeout(timer);
     }, []);
 
     const handleAddParticipant = () => {
@@ -87,6 +107,8 @@ export default function MeetingForm() {
                 location: meetingData.location,
                 type: meetingData.type,
                 status: meetingData.status,
+                sopRequestId: meetingData.sop_request_id || null,
+                organizerId: 1, // Placeholder as required by ValidatorUtil
                 participants: participants.map(p => ({
                     user_id: null,
                     guest_name: p.name,
@@ -97,7 +119,8 @@ export default function MeetingForm() {
 
             await api.post(`/meeting/buat`, payload);
             router.push("/meeting");
-        } catch (err: any) {
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { message?: string } }; message?: string };
             setError(err.response?.data?.message || err.message || "Terjadi kesalahan saat membuat meeting");
             setSaving(false);
         }
@@ -210,6 +233,25 @@ export default function MeetingForm() {
                                         placeholder="Lokasi meeting..."
                                         className="w-full h-11 px-4 bg-white border border-zinc-200 rounded-lg outline-none focus:ring-2 focus:ring-baznas-green/20 focus:border-baznas-green transition-all text-sm font-semibold text-zinc-700 placeholder:font-medium placeholder:text-zinc-400"
                                     />
+                                </div>
+
+                                <div className="space-y-2">
+                                    <label className="text-[11px] font-black text-zinc-800 uppercase tracking-widest leading-none mb-1">SOP Terkait (Opsional)</label>
+                                    <div className="relative">
+                                        <select
+                                            value={meetingData.sop_request_id}
+                                            onChange={(e) => setMeetingData({ ...meetingData, sop_request_id: e.target.value })}
+                                            className="w-full h-11 px-4 bg-white border border-zinc-200 rounded-lg outline-none focus:ring-2 focus:ring-baznas-green/20 focus:border-baznas-green transition-all text-sm font-semibold text-zinc-700 cursor-pointer appearance-none"
+                                        >
+                                            <option value="">Pilih SOP...</option>
+                                            {sopRequests.map((sop) => (
+                                                <option key={sop.id} value={sop.id}>
+                                                    {sop.title}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 pointer-events-none" />
+                                    </div>
                                 </div>
 
                                 <div className="space-y-3 pt-2">

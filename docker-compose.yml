@@ -5,13 +5,17 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      target: deps
     ports:
       - "3000:3000"
     volumes:
       - .:/app
+      - /app/node_modules
       - /app/.next
     environment:
       - NODE_ENV=development
-      - WATCHPACK_POLLING=true
+      - WATCHPACK_POLLING=1000
+      - CHOKIDAR_USEPOLLING=true
+      - NEXT_TELEMETRY_DISABLED=1
       - PORT=3000
     command: npm run dev
