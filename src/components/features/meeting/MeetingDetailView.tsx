@@ -15,14 +15,17 @@ interface MeetingDetailData {
     id?: string | number;
     meeting_id?: string | number;
     title?: string;
-    subject?: string;
+    description?: string;
     meeting_date?: string;
     time?: string;
     type?: string;
     location?: string;
     status?: string;
     sop_title?: string;
-    [key: string]: unknown;
+    organizer_name?: string;
+    agenda?: string;
+    notes?: string;
+    participants?: any[];
 }
 
 export default function MeetingDetailView() {
@@ -73,10 +76,13 @@ export default function MeetingDetailView() {
             try {
                 setLoading(true);
                 const response = await api.get(`/meeting/detail/${id}`);
-                setDetail(response.data?.data);
-            } catch (error: unknown) {
-                const err = error as { response?: { data?: { message?: string } }, message?: string };
-                setError(err.response?.data?.message || err.message || "Gagal memuat detail meeting");
+                const data = response.data?.data;
+                if (data) {
+                    setDetail(data);
+                }
+            } catch (err: unknown) {
+                const error = err as { response?: { data?: { message?: string } }, message?: string };
+                setError(error.response?.data?.message || error.message || "Gagal memuat detail meeting");
             } finally {
                 setLoading(false);
             }
@@ -135,7 +141,7 @@ export default function MeetingDetailView() {
         );
     }
 
-    const isDone = detail.status === 'done';
+
 
     return (
         <motion.div
@@ -161,45 +167,93 @@ export default function MeetingDetailView() {
                         <table className="w-full text-left text-sm">
                             <tbody className="divide-y divide-zinc-200">
                                 <tr>
-                                    <td className="px-6 py-4 font-bold text-zinc-700 w-1/3 bg-white">ID</td>
-                                    <td className="px-6 py-4 font-medium text-zinc-600 bg-white">{detail.id || detail.meeting_id || id}</td>
+                                    <td className="px-6 py-4 font-bold text-zinc-700 w-1/3 bg-white uppercase tracking-wider">ID meeting</td>
+                                    <td className="px-6 py-4 font-medium text-zinc-600 bg-white">{String(detail.id || (detail as any).meeting_id || id)}</td>
                                 </tr>
                                 <tr>
-                                    <td className="px-6 py-4 font-bold text-zinc-700 bg-white">SOP Terkait</td>
-                                    <td className="px-6 py-4 font-medium text-zinc-600 bg-white">{detail.sop_title || '-'}</td>
+                                    <td className="px-6 py-4 font-bold text-zinc-700 bg-white uppercase tracking-wider">Penyelenggara</td>
+                                    <td className="px-6 py-4 font-medium text-zinc-600 bg-white">{detail.organizer_name || (detail as any).organizerName || '-'}</td>
                                 </tr>
                                 <tr>
-                                    <td className="px-6 py-4 font-bold text-zinc-700 bg-white">Subject</td>
-                                    <td className="px-6 py-4 font-medium text-zinc-600 bg-white">{detail.title || detail.subject || '-'}</td>
-                                </tr>
-                                <tr>
-                                    <td className="px-6 py-4 font-bold text-zinc-700 bg-white">Tanggal</td>
+                                    <td className="px-6 py-4 font-bold text-zinc-700 bg-white uppercase tracking-wider">Tanggal</td>
                                     <td className="px-6 py-4 font-medium text-zinc-600 bg-white">
-                                        {detail.meeting_date ? new Date(detail.meeting_date).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' }) : '-'}
+                                        {(detail.meeting_date || (detail as any).meetingDate) 
+                                            ? new Date((detail.meeting_date || (detail as any).meetingDate) as string).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) 
+                                            : 'Tanggal Belum Ditentukan'}
                                     </td>
                                 </tr>
                                 <tr>
-                                    <td className="px-6 py-4 font-bold text-zinc-700 bg-white">Waktu</td>
-                                    <td className="px-6 py-4 font-medium text-zinc-600 bg-white">{detail.time || '-'}</td>
+                                    <td className="px-6 py-4 font-bold text-zinc-700 bg-white uppercase tracking-wider">Waktu</td>
+                                    <td className="px-6 py-4 font-medium text-zinc-600 bg-white">{detail.time || (detail as any).meetingTime || '-'}</td>
                                 </tr>
                                 <tr>
-                                    <td className="px-6 py-4 font-bold text-zinc-700 bg-white">Jenis</td>
-                                    <td className="px-6 py-4 font-medium text-zinc-600 bg-white">{detail.type || '-'}</td>
+                                    <td className="px-6 py-4 font-bold text-zinc-700 bg-white uppercase tracking-wider">Subject</td>
+                                    <td className="px-6 py-4 font-medium text-zinc-600 bg-white">{detail.title || (detail as any).subject || (detail as any).title || 'Tanpa Judul'}</td>
                                 </tr>
                                 <tr>
-                                    <td className="px-6 py-4 font-bold text-zinc-700 bg-white">Tempat</td>
-                                    <td className="px-6 py-4 font-medium text-zinc-600 bg-white">{detail.location || '-'}</td>
+                                    <td className="px-6 py-4 font-bold text-zinc-700 bg-white uppercase tracking-wider">Tempat</td>
+                                    <td className="px-6 py-4 font-medium text-zinc-600 bg-white">{detail.location || (detail as any).meetingLocation || 'Lokasi Belum Ditentukan'}</td>
                                 </tr>
                                 <tr>
-                                    <td className="px-6 py-4 font-bold text-zinc-700 bg-white">Status</td>
+                                    <td className="px-6 py-4 font-bold text-zinc-700 bg-white uppercase tracking-wider">Jenis</td>
+                                    <td className="px-6 py-4 font-medium text-zinc-600 bg-white">{detail.type || (detail as any).meetingType || 'Offline'}</td>
+                                </tr>
+                                <tr>
+                                    <td className="px-6 py-4 font-bold text-zinc-700 bg-white uppercase tracking-wider">SOP Terkait</td>
+                                    <td className="px-6 py-4 font-medium text-zinc-600 bg-white">{detail.sop_title || (detail as any).sopTitle || '-'}</td>
+                                </tr>
+                                <tr>
+                                    <td className="px-6 py-4 font-bold text-zinc-700 bg-white uppercase tracking-wider">Status</td>
                                     <td className="px-6 py-4 bg-white">
-                                        <Badge className={`rounded-lg py-1 px-3 border-none ${isDone ? 'bg-green-100 text-green-700 hover:bg-green-100' : 'bg-yellow-100 text-yellow-700 hover:bg-yellow-100'}`}>
-                                            {isDone ? 'Selesai' : 'Mendatang'}
+                                        <Badge className={`rounded-lg py-1 px-3 border-none ${detail.status === 'done' || detail.status === 'finished' || detail.status === 'completed' ? 'bg-green-100 text-green-700 hover:bg-green-100' : 'bg-yellow-100 text-yellow-700 hover:bg-yellow-100'}`}>
+                                            {detail.status === 'done' || detail.status === 'finished' || detail.status === 'completed' ? 'Selesai' : 'Mendatang'}
                                         </Badge>
                                     </td>
                                 </tr>
+                                <tr>
+                                    <td className="px-6 py-4 font-bold text-zinc-700 bg-white align-top uppercase tracking-wider">Deskripsi</td>
+                                    <td className="px-6 py-4 font-medium text-zinc-600 bg-white whitespace-pre-wrap">{detail.description || '-'}</td>
+                                </tr>
+                                <tr>
+                                    <td className="px-6 py-4 font-bold text-zinc-700 bg-white align-top uppercase tracking-wider">Agenda</td>
+                                    <td className="px-6 py-4 font-medium text-zinc-600 bg-white whitespace-pre-wrap">{detail.agenda || '-'}</td>
+                                </tr>
+                                <tr>
+                                    <td className="px-6 py-4 font-bold text-zinc-700 bg-white align-top uppercase tracking-wider">Catatan</td>
+                                    <td className="px-6 py-4 font-medium text-zinc-600 bg-white whitespace-pre-wrap">{detail.notes || '-'}</td>
+                                </tr>
                             </tbody>
                         </table>
+                    </div>
+
+                    <div className="space-y-4">
+                        <h3 className="text-lg font-bold text-zinc-900">Partisipan</h3>
+                        <div className="border border-zinc-200 rounded-lg overflow-hidden">
+                            <table className="w-full text-left text-sm">
+                                <thead className="bg-zinc-50 text-zinc-500 uppercase text-[10px] font-black tracking-widest">
+                                    <tr>
+                                        <th className="px-6 py-3">Nama</th>
+                                        <th className="px-6 py-3">Jabatan/Peran</th>
+                                        <th className="px-6 py-3">Divisi</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-zinc-200">
+                                    {detail.participants && Array.isArray(detail.participants) && detail.participants.length > 0 ? (
+                                        (detail.participants as any[]).map((p, idx) => (
+                                            <tr key={idx} className="hover:bg-zinc-50 transition-colors">
+                                                <td className="px-6 py-4 font-medium text-zinc-700">{p.full_name || p.guest_name || p.username || '-'}</td>
+                                                <td className="px-6 py-4 text-zinc-600">{p.position || p.role || '-'}</td>
+                                                <td className="px-6 py-4 text-zinc-600">{p.division || (p.guest_name ? 'Eksternal' : '-')}</td>
+                                            </tr>
+                                        ))
+                                    ) : (
+                                        <tr>
+                                            <td colSpan={3} className="px-6 py-8 text-center text-zinc-500 italic">Tidak ada partisipan terdaftar</td>
+                                        </tr>
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
 
                     <div className="pt-8 flex justify-end">

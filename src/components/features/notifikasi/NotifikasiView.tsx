@@ -27,8 +27,8 @@ export default function NotifikasiView() {
         try {
             const response = await api.get('/notif');
             setNotifs(response.data.data.list || []);
-        } catch (err) {
-            console.error(err);
+        } catch (err: any) {
+            // Error handled silently or via UI if needed
         } finally {
             setLoading(false);
         }
@@ -39,8 +39,7 @@ export default function NotifikasiView() {
             // Optimitic update
             setNotifs(notifs.map(n => n.id === id ? { ...n, is_read: '1' } : n));
             await api.patch(`/notif/update/${id}`, { isRead: '1' });
-        } catch (error) {
-            console.error("Gagal update notif");
+        } catch (error: any) {
             fetchNotifs(); // revert on fail
         }
     };

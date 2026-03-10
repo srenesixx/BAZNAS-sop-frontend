@@ -26,6 +26,9 @@ export default function MeetingUpdateView() {
 
     const [meetingData, setMeetingData] = useState({
         title: "",
+        description: "",
+        agenda: "",
+        notes: "",
         meeting_date: "",
         time: "",
         endTime: "",
@@ -98,27 +101,33 @@ export default function MeetingUpdateView() {
                         }
                     }
 
+                    const rawDate = data.meeting_date || (data as any).meetingDate;
+                    const formattedDate = rawDate ? new Date(rawDate).toISOString().split('T')[0] : "";
+
                     setMeetingData({
-                        title: data.title || data.subject || "",
-                        meeting_date: data.meeting_date ? data.meeting_date.split('T')[0] : "",
+                        title: data.title || (data as any).subject || (data as any).title || "",
+                        description: data.description || "",
+                        agenda: data.agenda || "",
+                        notes: data.notes || "",
+                        meeting_date: formattedDate,
                         time: timeStart,
                         endTime: timeEnd,
-                        location: data.location || "",
-                        type: (data.type === "Offline" ? "Offline" : "Online"),
+                        location: data.location || (data as any).meetingLocation || "",
+                        type: (data.type === "Offline" || (data as any).meetingType === "Offline" ? "Offline" : "Online"),
                         status: data.status,
-                        sop_request_id: data.sop_request_id || "",
+                        sop_request_id: data.sop_request_id || (data as any).sopRequestId || "",
                     });
 
                     if (data.participants && Array.isArray(data.participants)) {
-                        setParticipants(data.participants.map((p: { id?: number; guest_name?: string; role?: string }, idx: number) => ({
+                        setParticipants(data.participants.map((p: any, idx: number) => ({
                             id: p.id || idx,
-                            initials: p.guest_name ? p.guest_name.substring(0, 2).toUpperCase() : "U",
-                            name: p.guest_name || "Peserta",
-                            division: p.role || ""
+                            initials: (p.full_name || p.guest_name || "U").substring(0, 2).toUpperCase(),
+                            name: p.full_name || p.guest_name || "Peserta",
+                            division: p.division || p.role || ""
                         })));
                     }
                 }
-            } catch (error: unknown) {
+            } catch (error: any) {
                 const err = error as { response?: { data?: { message?: string } }; message?: string };
                 setError(err.response?.data?.message || err.message || "Gagal memuat detail meeting");
             } finally {
@@ -139,8 +148,8 @@ export default function MeetingUpdateView() {
             if (response.data && response.data.data) {
                 setSopRequests(response.data.data.items || response.data.data);
             }
-        } catch (err) {
-            console.error("Failed to fetch submitted SOPs", err);
+        } catch (err: any) {
+
         }
     };
 
@@ -170,24 +179,25 @@ export default function MeetingUpdateView() {
         try {
             const payload = {
                 title: meetingData.title,
-                description: meetingData.title,
+                description: meetingData.description || meetingData.title,
                 meetingDate: meetingData.meeting_date,
                 time: `${meetingData.time} - ${meetingData.endTime} WIB`,
                 location: meetingData.location,
                 type: meetingData.type,
+                agenda: meetingData.agenda,
+                notes: meetingData.notes,
                 status: meetingData.status || "scheduled",
                 sopRequestId: meetingData.sop_request_id || null,
                 participants: participants.map(p => ({
-                    user_id: null,
+                    userId: null, // Since the form currently handles them as "New" entries
                     guest_name: p.name,
-                    guest_email: null,
                     role: p.division || "peserta"
                 }))
             };
 
             await api.patch(`/meeting/update/${id}`, payload);
             router.push("/meeting");
-        } catch (error: unknown) {
+        } catch (error: any) {
             const err = error as { response?: { data?: { message?: string } }; message?: string };
             setError(err.response?.data?.message || err.message || "Terjadi kesalahan saat mengupdate meeting");
             setSaving(false);
@@ -353,10 +363,40 @@ export default function MeetingUpdateView() {
                                         </label>
                                     </div>
                                 </div>
+
+                                <div className="space-y-2">
+                                    <label className="text-[11px] font-black text-zinc-800 uppercase tracking-widest leading-none mb-1">Deskripsi</label>
+                                    <textarea
+                                        value={meetingData.description}
+                                        onChange={(e) => setMeetingData({ ...meetingData, description: e.target.value })}
+                                        placeholder="Masukkan deskripsi meeting..."
+                                        className="w-full h-24 px-4 py-3 bg-white border border-zinc-200 rounded-lg outline-none focus:ring-2 focus:ring-baznas-green/20 focus:border-baznas-green transition-all text-sm font-semibold text-zinc-700 placeholder:font-medium placeholder:text-zinc-400 resize-none"
+                                    />
+                                </div>
                             </div>
 
                             {/* Column 2 */}
                             <div className="space-y-6 flex flex-col h-full">
+                                <div className="space-y-2">
+                                    <label className="text-[11px] font-black text-zinc-800 uppercase tracking-widest leading-none mb-1">Agenda</label>
+                                    <textarea
+                                        value={meetingData.agenda}
+                                        onChange={(e) => setMeetingData({ ...meetingData, agenda: e.target.value })}
+                                        placeholder="Masukkan agenda meeting..."
+                                        className="w-full h-24 px-4 py-3 bg-white border border-zinc-200 rounded-lg outline-none focus:ring-2 focus:ring-baznas-green/20 focus:border-baznas-green transition-all text-sm font-semibold text-zinc-700 placeholder:font-medium placeholder:text-zinc-400 resize-none"
+                                    />
+                                </div>
+
+                                <div className="space-y-2">
+                                    <label className="text-[11px] font-black text-zinc-800 uppercase tracking-widest leading-none mb-1">Catatan</label>
+                                    <textarea
+                                        value={meetingData.notes}
+                                        onChange={(e) => setMeetingData({ ...meetingData, notes: e.target.value })}
+                                        placeholder="Masukkan catatan meeting..."
+                                        className="w-full h-24 px-4 py-3 bg-white border border-zinc-200 rounded-lg outline-none focus:ring-2 focus:ring-baznas-green/20 focus:border-baznas-green transition-all text-sm font-semibold text-zinc-700 placeholder:font-medium placeholder:text-zinc-400 resize-none"
+                                    />
+                                </div>
+
                                 <div className="space-y-2">
                                     <label className="text-[11px] font-black text-zinc-800 uppercase tracking-widest leading-none mb-1">SOP Terkait (Opsional)</label>
                                     <div className="relative">

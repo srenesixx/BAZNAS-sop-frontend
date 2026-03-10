@@ -174,8 +174,8 @@ export default function UserView() {
       }));
 
       setUsersList(formatted);
-    } catch (err) {
-      console.error(err);
+    } catch (err: any) {
+
       setErrorMsg("Anda tidak memiliki akses ke data pimpinan/karyawan.");
     }
   }, []);
@@ -218,7 +218,7 @@ export default function UserView() {
       } else {
         setErrorMsg("Akses Ditolak. Anda tidak memiliki izin membaca data pengguna.");
       }
-    } catch (e) {
+    } catch (e: any) {
       setErrorMsg("Akses Ditolak. Sesi tidak valid.");
     }
   }, [fetchUsers]);

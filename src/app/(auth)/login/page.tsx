@@ -20,7 +20,7 @@ export default function LoginPage() {
     try {
       await login(email, password);
       router.push("/dashboard");
-    } catch (err) {
+    } catch (err: any) {
       // Error is handled by useAuth
     }
   };
@@ -37,7 +37,7 @@ export default function LoginPage() {
         <div className="flex flex-col items-center gap-0 text-center">
           <div className="logo-baznas">
             <Image
-              src="/images/Logo BAZNAS RI-Putih-01.png"
+              src="/images/Logo-BAZNAS-RI-Putih-01.png"
               alt="BAZNAS Logo"
               width={400}
               height={400}
@@ -71,8 +71,8 @@ export default function LoginPage() {
               transition={{ duration: 0.5 }}
             >
               <Image
-                src="/images/Teks BAZNAS-01.png"
-                alt="BAZNAS Header"
+                src="/images/Teks-BAZNAS-01.png"
+                alt="BAZNAS Teks"
                 width={180}
                 height={50}
                 className="object-contain"
@@ -116,7 +116,10 @@ export default function LoginPage() {
 
           {/* Additional Links */}
           <div className="text-center space-y-4">
-            <button className="text-xs font-bold text-baznas-green hover:underline underline-offset-4 transition-all opacity-80 hover:opacity-100">
+            <button 
+              className="text-xs font-bold text-baznas-green hover:underline underline-offset-4 transition-all opacity-80 hover:opacity-100"
+              suppressHydrationWarning={true}
+            >
               Lupa Password?
             </button>
           </div>

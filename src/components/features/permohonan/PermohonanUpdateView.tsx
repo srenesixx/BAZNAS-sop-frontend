@@ -97,7 +97,7 @@ export default function PermohonanUpdateView() {
                     status: data.status || '',
                     type: data.type || 'Baru'
                 });
-            } catch (error: unknown) {
+            } catch (error: any) {
                 const err = error as { response?: { data?: { message?: string } }; message?: string };
                 setError(err.response?.data?.message || err.message || "Gagal memuat detail pengajuan");
             } finally {
@@ -117,7 +117,7 @@ export default function PermohonanUpdateView() {
         try {
             await api.patch(`/pengajuan/update/${id}`, formData);
             router.push('/permohonan');
-        } catch (error: unknown) {
+        } catch (error: any) {
             const err = error as { response?: { data?: { message?: string } }; message?: string };
             alert("Gagal update: " + (err.response?.data?.message || err.message));
         } finally {
@@ -131,7 +131,7 @@ export default function PermohonanUpdateView() {
         try {
             await api.patch(`/pengajuan/approve/${id}`, { notes: "Disetujui" });
             router.push('/permohonan');
-        } catch (error: unknown) {
+        } catch (error: any) {
             const err = error as { response?: { data?: { message?: string } }; message?: string };
             alert("Gagal setujui: " + (err.response?.data?.message || err.message));
         } finally {
@@ -146,7 +146,7 @@ export default function PermohonanUpdateView() {
         try {
             await api.patch(`/pengajuan/decline/${id}`, { notes });
             router.push('/permohonan');
-        } catch (error: unknown) {
+        } catch (error: any) {
             const err = error as { response?: { data?: { message?: string } }; message?: string };
             alert("Gagal menolak: " + (err.response?.data?.message || err.message));
         } finally {

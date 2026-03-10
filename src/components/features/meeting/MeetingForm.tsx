@@ -23,6 +23,9 @@ export default function MeetingForm() {
 
     const [meetingData, setMeetingData] = useState({
         title: "",
+        description: "",
+        agenda: "",
+        notes: "",
         meeting_date: "",
         time: "",
         endTime: "",
@@ -49,8 +52,8 @@ export default function MeetingForm() {
                 if (response.data && response.data.data) {
                     setSopRequests(response.data.data.items || response.data.data);
                 }
-            } catch (err) {
-                console.error("Failed to fetch submitted SOPs", err);
+            } catch (err: any) {
+                // Error handled silently or via UI if needed
             }
         };
 
@@ -99,27 +102,29 @@ export default function MeetingForm() {
         setError(null);
 
         try {
+            const localUser = JSON.parse(sessionStorage.getItem('user') || '{}');
             const payload = {
                 title: meetingData.title,
-                description: meetingData.title,
+                description: meetingData.description || meetingData.title,
                 meetingDate: meetingData.meeting_date,
                 time: `${meetingData.time} - ${meetingData.endTime} WIB`,
                 location: meetingData.location,
                 type: meetingData.type,
+                agenda: meetingData.agenda,
+                notes: meetingData.notes,
                 status: meetingData.status,
                 sopRequestId: meetingData.sop_request_id || null,
-                organizerId: 1, // Placeholder as required by ValidatorUtil
+                organizerId: localUser.id || 1, 
                 participants: participants.map(p => ({
-                    user_id: null,
+                    userId: null,
                     guest_name: p.name,
-                    guest_email: null,
                     role: p.division || "peserta"
                 }))
             };
 
             await api.post(`/meeting/buat`, payload);
             router.push("/meeting");
-        } catch (error: unknown) {
+        } catch (error: any) {
             const err = error as { response?: { data?: { message?: string } }; message?: string };
             setError(err.response?.data?.message || err.message || "Terjadi kesalahan saat membuat meeting");
             setSaving(false);
@@ -236,7 +241,7 @@ export default function MeetingForm() {
                                 </div>
 
                                 <div className="space-y-2">
-                                    <label className="text-[11px] font-black text-zinc-800 uppercase tracking-widest leading-none mb-1">SOP Terkait (Opsional)</label>
+                                    <label className="text-[11px] font-black text-zinc-800 uppercase tracking-widest leading-none mb-1">SOP Terkait</label>
                                     <div className="relative">
                                         <select
                                             value={meetingData.sop_request_id}
@@ -277,10 +282,39 @@ export default function MeetingForm() {
                                         </label>
                                     </div>
                                 </div>
+
+                                <div className="space-y-2">
+                                    <label className="text-[11px] font-black text-zinc-800 uppercase tracking-widest leading-none mb-1">Deskripsi</label>
+                                    <textarea
+                                        value={meetingData.description}
+                                        onChange={(e) => setMeetingData({ ...meetingData, description: e.target.value })}
+                                        placeholder="Masukkan deskripsi meeting..."
+                                        className="w-full h-24 px-4 py-3 bg-white border border-zinc-200 rounded-lg outline-none focus:ring-2 focus:ring-baznas-green/20 focus:border-baznas-green transition-all text-sm font-semibold text-zinc-700 placeholder:font-medium placeholder:text-zinc-400 resize-none"
+                                    />
+                                </div>
                             </div>
 
                             {/* Column 2 */}
                             <div className="space-y-6 flex flex-col h-full">
+                                <div className="space-y-2">
+                                    <label className="text-[11px] font-black text-zinc-800 uppercase tracking-widest leading-none mb-1">Agenda</label>
+                                    <textarea
+                                        value={meetingData.agenda}
+                                        onChange={(e) => setMeetingData({ ...meetingData, agenda: e.target.value })}
+                                        placeholder="Masukkan agenda meeting..."
+                                        className="w-full h-24 px-4 py-3 bg-white border border-zinc-200 rounded-lg outline-none focus:ring-2 focus:ring-baznas-green/20 focus:border-baznas-green transition-all text-sm font-semibold text-zinc-700 placeholder:font-medium placeholder:text-zinc-400 resize-none"
+                                    />
+                                </div>
+
+                                <div className="space-y-2">
+                                    <label className="text-[11px] font-black text-zinc-800 uppercase tracking-widest leading-none mb-1">Catatan</label>
+                                    <textarea
+                                        value={meetingData.notes}
+                                        onChange={(e) => setMeetingData({ ...meetingData, notes: e.target.value })}
+                                        placeholder="Masukkan catatan meeting..."
+                                        className="w-full h-24 px-4 py-3 bg-white border border-zinc-200 rounded-lg outline-none focus:ring-2 focus:ring-baznas-green/20 focus:border-baznas-green transition-all text-sm font-semibold text-zinc-700 placeholder:font-medium placeholder:text-zinc-400 resize-none"
+                                    />
+                                </div>
                                 <div className="space-y-4 grow">
                                     <label className="text-[11px] font-black text-zinc-800 uppercase tracking-widest leading-none mb-1">Peserta</label>
                                     <div className="space-y-3">

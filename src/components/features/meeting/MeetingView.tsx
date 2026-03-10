@@ -34,91 +34,6 @@ import { Modal } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
 import Link from "next/link";
 
-const MEETING_STATS = [
-  { label: "Total Meeting", value: "12", icon: Calendar, color: "text-baznas-green", bg: "bg-baznas-green-20" },
-  { label: "Mendatang", value: "05", icon: Clock, color: "text-baznas-yellow", bg: "bg-baznas-yellow-20" },
-  { label: "Selesai", value: "07", icon: CheckCircle2, color: "text-sky-600", bg: "bg-sky-50" },
-];
-
-const MEETINGS = [
-  {
-    id: "M-101",
-    subject: "Finalisasi SOP Penyaluran Ramadhan",
-    date: "26 Feb 2026",
-    time: "09:00 - 11:00 WIB",
-    type: "Offline",
-    location: "Ruang Rapat Utama",
-    status: "warning",
-    statusLabel: "Mendatang",
-    participants: 8,
-  },
-  {
-    id: "M-102",
-    subject: "Koordinasi Tim IT - Dashboard",
-    date: "27 Feb 2026",
-    time: "14:00 - 15:30 WIB",
-    type: "Online",
-    location: "Zoom Meeting",
-    status: "warning",
-    statusLabel: "Mendatang",
-    participants: 12,
-  },
-  {
-    id: "M-103",
-    subject: "Review Mingguan Divisi Amil",
-    date: "24 Feb 2026",
-    time: "10:00 - 12:00 WIB",
-    type: "Offline",
-    location: "Ruang C-2",
-    status: "success",
-    statusLabel: "Selesai",
-    participants: 5,
-  },
-  {
-    id: "M-104",
-    subject: "Pembahasan SOP Kematian",
-    date: "28 Feb 2026",
-    time: "08:30 - 10:00 WIB",
-    type: "Online",
-    location: "Google Meet",
-    status: "warning",
-    statusLabel: "Mendatang",
-    participants: 10,
-  },
-  {
-    id: "M-105",
-    subject: "Evaluasi Pendistribusian Zakat",
-    date: "23 Feb 2026",
-    time: "13:00 - 15:00 WIB",
-    type: "Offline",
-    location: "Ruang Rapat Kecil",
-    status: "success",
-    statusLabel: "Selesai",
-    participants: 6,
-  },
-  {
-    id: "M-106",
-    subject: "Rapat Pleno Bulanan",
-    date: "01 Mar 2026",
-    time: "09:00 - 12:00 WIB",
-    type: "Offline",
-    location: "Aula Baznas",
-    status: "warning",
-    statusLabel: "Mendatang",
-    participants: 25,
-  },
-  {
-    id: "M-107",
-    subject: "Briefing Campaign Ramadhan",
-    date: "02 Mar 2026",
-    time: "10:30 - 11:30 WIB",
-    type: "Online",
-    location: "Zoom Meeting",
-    status: "warning",
-    statusLabel: "Mendatang",
-    participants: 15,
-  }
-];
 
 export default function MeetingView() {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -139,7 +54,7 @@ export default function MeetingView() {
     location: string;
     status: "error" | "success" | "warning" | "info" | "neutral" | "terlaksana" | "terjadwal" | "dibatalkan" | "diproses" | undefined;
     statusLabel: string;
-    participants: number;
+    meeting_participants: number;
   };
 
   const [meetingData, setMeetingData] = useState({
@@ -205,7 +120,7 @@ export default function MeetingView() {
       }
       setCanUpdate(hasPermission(roleList, 'Meeting', 'U'));
       setCanDelete(hasPermission(roleList, 'Meeting', 'D'));
-    } catch (e) {
+    } catch (e: any) {
       setHasAccess(false);
     }
 
@@ -220,8 +135,7 @@ export default function MeetingView() {
       if (response.data && response.data.data) {
         setSopRequests(response.data.data.items || response.data.data);
       }
-    } catch (err) {
-      console.error("Failed to fetch submitted SOPs", err);
+    } catch (err: any) {
     }
   };
 
@@ -230,33 +144,23 @@ export default function MeetingView() {
       const response = await api.get('/meeting');
       const dataList = response.data?.data?.list || response.data?.data || [];
 
-      const formatted = dataList.map((m: {
-        id?: string;
-        meeting_id?: string;
-        title?: string;
-        subject?: string;
-        meeting_date?: string;
-        time?: string;
-        type?: string;
-        location?: string;
-        status?: string;
-        participants_count?: number;
-        participants?: number;
-      }) => ({
-        id: m.id || m.meeting_id || `M-${Math.floor(Math.random() * 1000)}`,
+      const formatted = dataList.map((m: any) => ({
+        id: String(m.id || m.meeting_id),
         subject: m.title || m.subject || "Tanpa Judul",
-        date: m.meeting_date ? new Date(m.meeting_date).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) : "Tanggal Belum Ditentukan",
+        date: (m.meeting_date || m.meetingDate)
+          ? new Date(m.meeting_date || m.meetingDate).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) 
+          : "Tanggal Belum Ditentukan",
         time: m.time || "Waktu Belum Ditentukan",
         type: m.type || "Offline",
         location: m.location || "Lokasi Belum Ditentukan",
-        status: m.status === 'done' ? "success" : "warning",
-        statusLabel: m.status === 'done' ? "Selesai" : "Mendatang",
-        participants: m.participants_count || m.participants || 0,
+        status: (m.status === 'done' || m.status === 'finished' || m.status === 'completed') ? "success" : "warning",
+        statusLabel: (m.status === 'done' || m.status === 'finished' || m.status === 'completed') ? "Selesai" : "Mendatang",
+        meeting_participants: m.participants_count || (Array.isArray(m.participants) ? m.participants.length : 0),
       }));
 
       setMeetingsList(formatted);
-    } catch (err) {
-      console.error("Gagal load meeting", err);
+    } catch (err: any) {
+      
     }
   };
 
@@ -320,7 +224,7 @@ export default function MeetingView() {
       setParticipants([]);
       setIsAddModalOpen(false);
       fetchMeetings();
-    } catch (error: unknown) {
+    } catch (error: any) {
       const err = error as { response?: { data?: { message?: string } }; message?: string };
       setError(err.response?.data?.message || err.message || "Terjadi kesalahan saat menyimpan jadwal meeting");
     } finally {
@@ -348,8 +252,10 @@ export default function MeetingView() {
 
   // 2. Sorting
   const sortedMeetings = [...filteredMeetings].sort((a, b) => {
-    if (sortOrder === "newest") return b.id.localeCompare(a.id);
-    if (sortOrder === "oldest") return a.id.localeCompare(b.id);
+    const idA = String(a.id);
+    const idB = String(b.id);
+    if (sortOrder === "newest") return idB.localeCompare(idA);
+    if (sortOrder === "oldest") return idA.localeCompare(idB);
     return 0;
   });
 
@@ -376,6 +282,30 @@ export default function MeetingView() {
     { value: "oldest", label: "Terlama" },
   ];
 
+  const stats = [
+    { 
+      label: "Total Meeting", 
+      value: meetingsList.length.toString().padStart(2, '0'), 
+      icon: Calendar, 
+      color: "text-baznas-green", 
+      bg: "bg-baznas-green-20" 
+    },
+    { 
+      label: "Mendatang", 
+      value: meetingsList.filter(m => m.status === "warning").length.toString().padStart(2, '0'), 
+      icon: Clock, 
+      color: "text-baznas-yellow", 
+      bg: "bg-baznas-yellow-20" 
+    },
+    { 
+      label: "Selesai", 
+      value: meetingsList.filter(m => m.status === "success").length.toString().padStart(2, '0'), 
+      icon: CheckCircle2, 
+      color: "text-sky-600", 
+      bg: "bg-sky-50" 
+    },
+  ];
+
   if (!hasAccess) {
     return (
       <div className="max-w-5xl mx-auto py-20 text-center">
@@ -393,9 +323,13 @@ export default function MeetingView() {
       {/* Header Section */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="space-y-1">
-          <h1 className="text-3xl font-black text-zinc-900 tracking-tight">
-            Manajemen Pertemuan
-          </h1>
+          <motion.h1
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            className="text-4xl font-black text-zinc-900 tracking-tight"
+          >
+            Daftar <span className="text-baznas-yellow">Pertemuan</span>
+          </motion.h1>
           <p className="text-sm font-medium text-zinc-500 max-w-xl leading-relaxed">
             Kelola agenda jadwal kegiatan rapat pembahasan Standard Operating
             Procedure lintas unit.
@@ -411,6 +345,31 @@ export default function MeetingView() {
             Atur Jadwal Baru
           </Button>
         )}
+      </div>
+
+      {/* Stats Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        {stats.map((stat, i) => (
+          <motion.div
+            key={i}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: i * 0.1 }}
+          >
+            <Card className="relative group overflow-hidden border-none shadow-sm hover:shadow-md transition-all duration-300">
+              <div className="flex items-center gap-5 p-2">
+                <div className={`p-4 rounded-2xl ${stat.bg} ${stat.color} transition-transform group-hover:scale-110 duration-300`}>
+                  <stat.icon className="h-6 w-6" />
+                </div>
+                <div>
+                  <p className="text-[10px] font-black text-zinc-400 uppercase tracking-[0.2em] leading-none mb-2">{stat.label}</p>
+                  <h3 className="text-3xl font-black text-zinc-900 tracking-tight">{stat.value}</h3>
+                </div>
+              </div>
+              <div className={`absolute -right-4 -bottom-4 h-24 w-24 rounded-full ${stat.bg} opacity-10 -z-10 blur-2xl`} />
+            </Card>
+          </motion.div>
+        ))}
       </div>
 
       {/* Meeting Cards Grid */}
@@ -491,7 +450,7 @@ export default function MeetingView() {
                           </div>
                           <div className="flex flex-col">
                             <span className="text-[11px] font-black text-zinc-400 uppercase tracking-widest leading-none">PARTISIPAN</span>
-                            <span className="text-sm font-bold text-zinc-700 mt-1.5">{meeting.participants} Orang</span>
+                            <span className="text-sm font-bold text-zinc-700 mt-1.5">{meeting.meeting_participants} Orang</span>
                           </div>
                         </div>
                       </div>
@@ -614,7 +573,7 @@ export default function MeetingView() {
                     await api.delete(`/meeting/hapus/${selectedMeetingId}`);
                     setMeetingsList(prev => prev.filter(m => m.id !== selectedMeetingId));
                     setIsDeleteModalOpen(false);
-                  } catch (err) {
+                  } catch (err: any) {
                     alert("Gagal menghapus meeting.");
                   }
                 }

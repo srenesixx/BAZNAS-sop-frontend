@@ -85,7 +85,7 @@ export default function PermohonanForm() {
       await api.post('/pengajuan/submit', payload);
       alert("Pengajuan SOP & File Berhasil Diunggah!");
       router.push("/permohonan");
-    } catch (error: unknown) {
+    } catch (error: any) {
       const err = error as { response?: { data?: { message?: string } }; message?: string };
       setError(err.response?.data?.message || err.message || "Gagal mengajukan SOP");
     } finally {

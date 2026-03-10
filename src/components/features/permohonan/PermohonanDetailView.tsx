@@ -87,7 +87,7 @@ export default function PermohonanDetailView() {
         setLoading(true);
         const response = await api.get<{ data: PengajuanDetail }>(`/pengajuan/detail/${id}`);
         setDetail(response.data.data);
-      } catch (error: unknown) {
+      } catch (error: any) {
         const err = error as { response?: { data?: { message?: string } }; message?: string };
         setError(err.response?.data?.message || err.message || "Gagal memuat detail pengajuan");
       } finally {
@@ -129,8 +129,7 @@ export default function PermohonanDetailView() {
       // Cleanup
       document.body.removeChild(link);
       window.URL.revokeObjectURL(blobUrl);
-    } catch (error) {
-      console.error('Download failed:', error);
+    } catch (error: any) {
       // Fallback to simple open if fetch fails
       window.open(url, '_blank');
     }
@@ -144,7 +143,7 @@ export default function PermohonanDetailView() {
       await api.patch(`/pengajuan/${action}/${params.id}`, { notes });
       alert(`SOP berhasil di-${action}`);
       router.push('/permohonan');
-    } catch (err: unknown) {
+    } catch (err: any) {
       const error = err as { response?: { data?: { message?: string } }; message?: string };
       alert(`Gagal memproses: ${error.response?.data?.message || error.message}`);
       setLoading(false);
@@ -159,7 +158,7 @@ export default function PermohonanDetailView() {
       await api.patch(`/pengajuan/${action}/${params.id}`, { notes });
       alert(`SOP berhasil di-${action}`);
       router.push('/permohonan');
-    } catch (err: unknown) {
+    } catch (err: any) {
       const error = err as { response?: { data?: { message?: string } }; message?: string };
       alert(`Gagal memproses: ${error.response?.data?.message || error.message}`);
       setLoading(false);

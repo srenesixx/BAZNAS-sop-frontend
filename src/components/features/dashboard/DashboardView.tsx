@@ -47,7 +47,7 @@ export default function DashboardView() {
         if (localUser.name || localUser.username) {
           setUserName(localUser.name || localUser.username);
         }
-      } catch (e) { }
+      } catch (e: any) { }
     }
 
     const fetchStats = async () => {
@@ -90,8 +90,8 @@ export default function DashboardView() {
           }));
         setUpcomingMeetings(upcoming);
 
-      } catch (error) {
-        console.error("Gagal get dashboard data", error);
+      } catch (error: any) {
+        // Error handled silently
       } finally {
         setLoading(false);
       }

@@ -33,6 +33,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
               className
             )}
             ref={ref}
+            suppressHydrationWarning={true}
             {...props}
           />
           {isPassword && (
@@ -40,6 +41,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
               type="button"
               className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 transition-colors"
               onClick={() => setShowPassword(!showPassword)}
+              suppressHydrationWarning={true}
             >
               {showPassword ? (
                 <EyeOff className="h-5 w-5" />

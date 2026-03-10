@@ -64,7 +64,7 @@ export default function PermohonanView() {
       if (response.data && response.data.data) {
         setPengajuans(response.data.data.items || response.data.data);
       }
-    } catch (error: unknown) {
+    } catch (error: any) {
       const err = error as { response?: { data?: { message?: string } }; message?: string };
       setError(err.response?.data?.message || err.message || "Failed to load pengajuan data.");
     } finally {
@@ -114,7 +114,7 @@ export default function PermohonanView() {
         setError(`Akses Ditolak. Role [${detectedRoles}] tidak memiliki izin membaca data permohonan.`);
         setLoading(false);
       }
-    } catch (e) {
+    } catch (e: any) {
       setError("Akses Ditolak. Sesi tidak valid atau format data user salah.");
       setLoading(false);
     }
@@ -250,7 +250,7 @@ export default function PermohonanView() {
                     currentUserRoles.includes('amil') || 
                     currentUserRoles.includes('staff') || 
                     currentUserRoles.includes('staf_sisdur')) && (
-                    <th className="px-6 py-4 text-[11px] font-black text-zinc-400 uppercase tracking-widest text-center">Aksi / Review</th>
+                    <th className="px-6 py-4 text-[11px] font-black text-zinc-400 uppercase tracking-widest text-center">Aksi</th>
                   )}
                 </tr>
               </thead>

@@ -54,7 +54,7 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
 
       <div className="flex items-center gap-4">
         <div className="relative h-16 w-48">
-          <Image src="/images/Logo BAZNAS RI-Hijau-01.png" alt="BAZNAS" fill className="object-contain" priority />
+          <Image src="/images/Logo-BAZNAS-RI-Hijau-01.png" alt="BAZNAS" fill className="object-contain" priority />
         </div>
       </div>
     </header>
