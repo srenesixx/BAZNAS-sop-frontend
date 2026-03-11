@@ -33,7 +33,7 @@ type PengajuanDetail = {
   approved_at: string | null;
   reviewer_notes: string | null;
   submitter_name: string;
-  riwayat?: { id: number; status: string; created_at: string; notes: string }[];
+  riwayat?: { id: number; status: string; created_at: string; notes: string; created_by: string; actor_name?: string; actor_roles?: string }[];
 };
 
 export default function PermohonanDetailView() {
@@ -112,6 +112,23 @@ export default function PermohonanDetailView() {
     return `${baseUrl}${cleanPath}`;
   };
 
+  const getStatusVariant = (status: string) => {
+    if (!status) return 'diproses';
+    switch (status) {
+      case 'approved': return 'success';
+      case 'declined': return 'error';
+      case 'draft':
+      case 'returned_to_amil':
+      case 'returned_to_staff':
+      case 'returned_to_kadiv': 
+        return 'warning';
+      case 'proses':
+      case 'reviewed':
+        return 'proceed';
+      default: return 'diproses';
+    }
+  };
+
   const handleDownload = async (url: string, filename: string) => {
     try {
       const response = await fetch(url);
@@ -135,7 +152,7 @@ export default function PermohonanDetailView() {
     }
   };
 
-  const handleApproval = async (action: 'approve' | 'decline') => {
+  const handleApproval = async (action: 'approve' | 'decline' | 'review') => {
     const notes = prompt("Masukkan catatan (wajib):");
     if (!notes) return;
     try {
@@ -308,7 +325,7 @@ export default function PermohonanDetailView() {
               <div className="space-y-1">
                 <p className="text-[10px] font-black text-zinc-400 uppercase tracking-widest leading-loose">STATUS</p>
                 <div className="pt-1">
-                  <Badge variant={detail.status === 'approved' ? 'success' : detail.status === 'declined' ? 'error' : detail.status === 'draft' ? 'warning' : detail.status === 'proceed' ? 'proceed' : 'diproses'}>
+                  <Badge variant={getStatusVariant(detail.status)}>
                     {(detail.status || "diproses").toUpperCase()}
                   </Badge>
                 </div>
@@ -337,7 +354,7 @@ export default function PermohonanDetailView() {
               <div className="space-y-1">
                 <p className="text-[10px] font-black text-zinc-400 uppercase tracking-widest leading-loose">STATUS APPROVAL</p>
                 <div className="pt-1">
-                  <Badge variant={detail.status === 'approved' ? 'success' : detail.status === 'proceed' ? 'proceed' : 'error'}>
+                  <Badge variant={getStatusVariant(detail.status)}>
                     {(detail.status || "diproses").toUpperCase()}</Badge>
                 </div>
               </div>
@@ -360,19 +377,38 @@ export default function PermohonanDetailView() {
         </motion.div>
       )}
 
-      {/* Tombol Approval HANYA muncul buat Kadiv / Direktur kalau statusnya masih nunggu dia */}
-      {(currentUserRoles.includes('kepala_divisi') || currentUserRoles.includes('direktur') || currentUserRoles.includes('admin')) &&
-        (detail.status === 'submitted' || detail.status === 'proceed') && (
+      {/* Tombol Approval Direktur */}
+      {(currentUserRoles.includes('direktur') || currentUserRoles.includes('admin')) &&
+        (detail.status === 'reviewed') && (
           <motion.div variants={itemVariants} className="flex gap-4 mt-8">
             <Button
               onClick={() => handleApproval('approve')}
-              className="bg-green-600 hover:bg-green-700 text-white px-8 py-2 font-bold h-12 rounded-lg"
+              className="bg-baznas-green hover:bg-baznas-green/90 text-white px-8 py-2 font-bold h-12 rounded-lg shadow-lg shadow-baznas-green/20"
             >
               Setuju (Approve)
             </Button>
             <Button
               onClick={() => handleApproval('decline')}
-              className="bg-red-600 hover:bg-red-700 text-white px-8 py-2 font-bold h-12 rounded-lg"
+              className="bg-red-600 hover:bg-red-700 text-white px-8 py-2 font-bold h-12 rounded-lg shadow-lg shadow-red-600/20"
+            >
+              Tolak (Decline)
+            </Button>
+          </motion.div>
+        )}
+
+      {/* Tombol Review Kadiv */}
+      {(currentUserRoles.includes('kepala_divisi') || currentUserRoles.includes('admin')) &&
+        (detail.status === 'proses' || detail.status === 'returned_to_kadiv') && (
+          <motion.div variants={itemVariants} className="flex gap-4 mt-8">
+            <Button
+              onClick={() => handleApproval('review')}
+              className="bg-baznas-green hover:bg-baznas-green/90 text-white px-8 py-2 font-bold h-12 rounded-lg shadow-lg shadow-baznas-green/20"
+            >
+              Setuju (Review)
+            </Button>
+            <Button
+              onClick={() => handleApproval('decline')}
+              className="bg-red-600 hover:bg-red-700 text-white px-8 py-2 font-bold h-12 rounded-lg shadow-lg shadow-red-600/20"
             >
               Tolak (Decline)
             </Button>
@@ -380,8 +416,8 @@ export default function PermohonanDetailView() {
         )}
 
       {/* Tombol Staff: Process & Reject */}
-      {(currentUserRoles.includes('staff') || currentUserRoles.includes('staf_sisdur')) &&
-        detail.status === 'submitted' && (
+      {(currentUserRoles.includes('staff') || currentUserRoles.includes('staf_sisdur') || currentUserRoles.includes('admin')) &&
+        (detail.status === 'submitted' || detail.status === 'returned_to_staff') && (
           <motion.div variants={itemVariants} className="flex gap-4 mt-8">
             <Button
               onClick={() => handleStaffAction('proceed')}
@@ -403,19 +439,62 @@ export default function PermohonanDetailView() {
         <motion.div variants={itemVariants} className="space-y-4">
           <h2 className="text-xl font-black text-zinc-900 tracking-tight">Riwayat Perjalanan SOP</h2>
           <Card className="p-6 md:p-8 shadow-xl shadow-zinc-200/50 border-zinc-100 relative overflow-hidden rounded-lg bg-white">
-            <ol className="relative border-l border-zinc-200 ml-3 space-y-6">
-              {detail.riwayat.map((r) => (
-                <li key={r.id} className="ml-6">
-                  <span className="absolute flex items-center justify-center w-6 h-6 bg-baznas-green/20 rounded-full -left-3 ring-4 ring-white">
-                    <div className="w-2 h-2 rounded-full bg-baznas-green" />
-                  </span>
-                  <h3 className="mb-1 text-sm font-bold text-zinc-900 uppercase">Status: {r.status}</h3>
-                  <time className="block mb-2 text-xs font-semibold leading-none text-zinc-400">
-                    {new Date(r.created_at).toLocaleString('id-ID')}
-                  </time>
-                  <p className="mb-4 text-sm font-medium text-zinc-500">{r.notes}</p>
-                </li>
-              ))}
+            <ol className="relative border-l-2 border-zinc-100 ml-3 space-y-8">
+              {detail.riwayat.map((r, index) => {
+                const statusColor: Record<string, string> = {
+                  submitted: 'bg-blue-500',
+                  proses: 'bg-baznas-yellow',
+                  reviewed: 'bg-purple-500',
+                  approved: 'bg-baznas-green',
+                  declined: 'bg-red-500',
+                  returned_to_amil: 'bg-orange-500',
+                  returned_to_staff: 'bg-orange-500',
+                  returned_to_kadiv: 'bg-orange-500',
+                };
+                const statusLabel: Record<string, string> = {
+                  submitted: 'Diajukan',
+                  proses: 'Diproses',
+                  reviewed: 'Direview',
+                  approved: 'Disetujui',
+                  declined: 'Ditolak',
+                  returned_to_amil: 'Dikembalikan ke Amil',
+                  returned_to_staff: 'Dikembalikan ke Staff',
+                  returned_to_kadiv: 'Dikembalikan ke Kadiv',
+                };
+                const dot = statusColor[r.status] || 'bg-zinc-400';
+                const label = statusLabel[r.status] || r.status.toUpperCase();
+                return (
+                  <li key={r.id} className="ml-8">
+                    <span className={`absolute flex items-center justify-center w-7 h-7 rounded-full -left-3.5 ring-4 ring-white ${dot}`}>
+                      <span className="text-[10px] font-black text-white">{index + 1}</span>
+                    </span>
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className={`text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full text-white ${dot}`}>
+                          {label}
+                        </span>
+                        <span className="text-[11px] font-bold text-zinc-500">
+                          oleh{' '}
+                          <span className="text-zinc-800 font-black">{r.actor_name || r.created_by || '-'}</span>
+                          {r.actor_roles && (
+                            <span className="ml-1 px-1.5 py-0.5 bg-zinc-100 text-zinc-500 rounded text-[10px] font-bold uppercase tracking-wide">
+                              {r.actor_roles}
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                      <time className="text-xs font-semibold text-zinc-400">
+                        {new Date(r.created_at).toLocaleString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                      </time>
+                      {r.notes && (
+                        <p className="text-sm text-zinc-500 font-medium italic mt-1 p-3 bg-zinc-50 rounded-lg border border-zinc-100">
+                          &ldquo;{r.notes}&rdquo;
+                        </p>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
             </ol>
           </Card>
         </motion.div>

@@ -7,6 +7,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { AlertTriangle } from "lucide-react";
+import { useNotifications } from "@/hooks/useNotifications";
+import NotificationPopup from "@/components/layout/NotificationPopup";
 
 export default function DashboardLayout({
   children,
@@ -16,6 +18,8 @@ export default function DashboardLayout({
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [authStatus, setAuthStatus] = useState<'checking' | 'authenticated' | 'forbidden'>('checking');
   const router = useRouter();
+
+  const { latestNotification, clearLatest } = useNotifications();
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -109,6 +113,11 @@ export default function DashboardLayout({
           </div>
         </main>
       </div>
+
+      <NotificationPopup 
+        notification={latestNotification} 
+        onClose={clearLatest} 
+      />
     </div>
   );
 }

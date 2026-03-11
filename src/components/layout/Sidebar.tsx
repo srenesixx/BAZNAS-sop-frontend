@@ -12,21 +12,19 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { PERMISSIONS } from "@/lib/rbac";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 
 export default function Sidebar() {
   const pathname = usePathname();
+  const { displayName, initials, roleLabel } = useCurrentUser();
 
-  // In a real app, role would come from auth context
-  // For now, we'll try to guess from the URL or default to staff
-  const rolePathMatch = pathname.match(/\/(amil|staff|kadiv|direktur)/);
-  const rolePath = (rolePathMatch ? rolePathMatch[1] : 'staff') as keyof typeof PERMISSIONS;
-  
+  // Derive role path for permission lookup from roleLabel
+  let rolePath: keyof typeof PERMISSIONS = "staff";
+  if (roleLabel === "AMIL") rolePath = "amil";
+  else if (roleLabel === "KEPALA DIVISI") rolePath = "kadiv";
+  else if (roleLabel === "DIREKTUR") rolePath = "direktur";
+
   const rolePermissions = PERMISSIONS[rolePath] || PERMISSIONS.staff;
-
-  let roleLabel = 'STAFF';
-  if (rolePath === 'amil') roleLabel = 'ADMIN AMIL';
-  else if (rolePath === 'kadiv') roleLabel = 'KADIV';
-  else if (rolePath === 'direktur') roleLabel = 'DIREKTUR';
 
   const navItems = [
     { 
@@ -60,9 +58,11 @@ export default function Sidebar() {
       {/* User Profile Card */}
       <div className="p-6 border-b border-zinc-100">
         <div className="bg-zinc-50 p-4 rounded-2xl flex items-center gap-4 mb-4">
-          <div className="h-10 w-10 rounded-full bg-baznas-green/10 flex items-center justify-center text-baznas-green font-black border border-baznas-green/20">AJ</div>
-          <div className="flex flex-col">
-            <span className="text-sm font-black text-zinc-800 tracking-tight">Alex Johnson</span>
+          <div className="h-10 w-10 rounded-full bg-baznas-green/10 flex items-center justify-center text-baznas-green font-black border border-baznas-green/20 text-sm shrink-0">
+            {initials}
+          </div>
+          <div className="flex flex-col min-w-0">
+            <span className="text-sm font-black text-zinc-800 tracking-tight truncate">{displayName}</span>
             <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">{roleLabel}</span>
           </div>
         </div>

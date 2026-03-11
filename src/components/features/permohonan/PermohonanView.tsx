@@ -91,7 +91,7 @@ export default function PermohonanView() {
       // Priority 2: User Position (field from users table)
       else if (localUser.position) {
         rolesArray = typeof localUser.position === 'string' && localUser.position.includes(',') 
-          ? localUser.position.split(',').map(r => r.trim()) 
+          ? localUser.position.split(',').map((r: string) => r.trim()) 
           : [String(localUser.position)];
       }
       // Priority 3: Legacy Role field
@@ -120,11 +120,28 @@ export default function PermohonanView() {
     }
   }, []);
 
+  const getStatusVariant = (status: string) => {
+    if (!status) return 'diproses';
+    switch (status) {
+      case 'approved': return 'success';
+      case 'declined': return 'error';
+      case 'draft':
+      case 'returned_to_amil':
+      case 'returned_to_staff':
+      case 'returned_to_kadiv': 
+        return 'warning';
+      case 'proses':
+      case 'reviewed':
+        return 'proceed';
+      default: return 'diproses';
+    }
+  };
+
   const stats = [
     { label: "Total SOP", value: pengajuans.length.toString(), icon: FileText, color: "text-zinc-600", bg: "bg-zinc-100" },
-    { label: "Sedang Diproses", value: pengajuans.filter(p => p.status === 'submitted' || p.status === 'proceed').length.toString(), icon: Clock, color: "text-baznas-yellow", bg: "bg-baznas-yellow-20" },
+    { label: "Sedang Diproses", value: pengajuans.filter(p => ['submitted', 'proses', 'reviewed', 'returned_to_staff', 'returned_to_kadiv'].includes(p.status)).length.toString(), icon: Clock, color: "text-baznas-yellow", bg: "bg-baznas-yellow-20" },
     { label: "Sudah Selesai", value: pengajuans.filter(p => p.status === 'approved').length.toString(), icon: CheckCircle2, color: "text-baznas-green", bg: "bg-baznas-green-20" },
-    { label: "Ditolak/Revisi", value: pengajuans.filter(p => p.status === 'declined').length.toString(), icon: XCircle, color: "text-red-600", bg: "bg-red-50" },
+    { label: "Ditolak/Revisi", value: pengajuans.filter(p => ['declined', 'returned_to_amil'].includes(p.status)).length.toString(), icon: XCircle, color: "text-red-600", bg: "bg-red-50" },
   ];
 
   const filteredPengajuans = pengajuans.filter((p) => {
@@ -293,7 +310,7 @@ export default function PermohonanView() {
                         </div>
                       </td>
                       <td className="px-6 py-5 text-center">
-                        <Badge variant={app.status === 'approved' ? 'success' : app.status === 'declined' ? 'error' : app.status === 'draft' ? 'warning' : app.status === 'proceed' ? 'proceed' : 'diproses'}>
+                        <Badge variant={getStatusVariant(app.status)}>
                           {app.status.toUpperCase()}
                         </Badge>
                       </td>
@@ -315,7 +332,8 @@ export default function PermohonanView() {
                             </Link>
 
                             {/* Tombol Review/Approve: HANYA buat Kadiv & Direktur */}
-                            {(currentUserRoles.includes('kepala_divisi') || currentUserRoles.includes('direktur')) && app.status === 'diproses' && (
+                            {(currentUserRoles.includes('kepala_divisi') || currentUserRoles.includes('direktur') || currentUserRoles.includes('admin')) && 
+                             (['proses', 'returned_to_kadiv', 'reviewed', 'submitted'].includes(app.status)) && (
                               <Link href={`/permohonan/${app.id || app.uuid}`}>
                                 <Button size="sm" className="h-9 px-3 rounded-xl bg-baznas-yellow/10 text-baznas-yellow hover:bg-baznas-yellow hover:text-white shadow-sm font-bold text-xs transition-colors">
                                   Review SOP
@@ -324,11 +342,12 @@ export default function PermohonanView() {
                             )}
 
                             {/* Tombol Edit/Delete: Untuk Amil (pemilik), Staff, Kadiv, Direktur */}
-                            {((currentUserRoles.includes('amil') && app.status === 'diproses') || 
+                            {((currentUserRoles.includes('amil') && ['draft', 'returned_to_amil'].includes(app.status)) || 
                               currentUserRoles.includes('staff') || 
                               currentUserRoles.includes('staf_sisdur') || 
                               currentUserRoles.includes('kepala_divisi') || 
-                              currentUserRoles.includes('direktur')) && (
+                              currentUserRoles.includes('direktur') ||
+                              currentUserRoles.includes('admin')) && (
                               <>
                                 <Link href={`/permohonan/update/${app.id || app.uuid}`}>
                                   <Button variant="ghost" size="sm" className="h-9 w-9 p-0 rounded-xl hover:bg-zinc-100 bg-white shadow-sm border border-zinc-100">

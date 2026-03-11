@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 import {
   FileText,
   Calendar,
@@ -10,10 +11,10 @@ import {
   ArrowRight,
   Plus,
   Bell,
-  CheckCircle2,
   Users
 } from "lucide-react";
 import api from "@/lib/api";
+import { useNotifications } from "@/hooks/useNotifications";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
@@ -33,22 +34,14 @@ const UPCOMING_MEETINGS = [
 ];
 
 export default function DashboardView() {
+  const { displayName } = useCurrentUser();
+  const { unreadCount } = useNotifications();
   const [statsData, setStatsData] = useState({ totalUsers: 0, totalSop: 0, totalMeeting: 0 });
   const [recentSop, setRecentSop] = useState<any[]>([]);
   const [upcomingMeetings, setUpcomingMeetings] = useState<any[]>([]);
-  const [userName, setUserName] = useState("Alex Johnson");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const localUserStr = sessionStorage.getItem('user');
-    if (localUserStr) {
-      try {
-        const localUser = JSON.parse(localUserStr);
-        if (localUser.name || localUser.username) {
-          setUserName(localUser.name || localUser.username);
-        }
-      } catch (e: any) { }
-    }
 
     const fetchStats = async () => {
       try {
@@ -68,14 +61,21 @@ export default function DashboardView() {
         });
 
         // Format recent SOPs
-        const recent = sopList.slice(0, 3).map((s: any) => ({
-          id: s.id || `SOP-${Math.floor(Math.random() * 1000)}`,
-          title: s.title || s.subject || "Tanpa Judul",
-          pengaju: s.submitter?.name || "User",
-          date: s.created_at ? new Date(s.created_at).toLocaleDateString() : "Baru saja",
-          status: s.status === 'diproses' || s.status === 'pending' ? 'warning' : (s.status === 'approved' ? 'success' : 'diproses'),
-          statusLabel: (s.status || "Pending").toUpperCase(),
-        }));
+        const recent = sopList.slice(0, 3).map((s: any) => {
+          let badgeVariant = 'diproses';
+          if (['approved'].includes(s.status)) badgeVariant = 'success';
+          else if (['declined', 'returned_to_amil', 'returned_to_staff', 'returned_to_kadiv', 'draft'].includes(s.status)) badgeVariant = 'warning';
+          else if (['proses', 'reviewed'].includes(s.status)) badgeVariant = 'proceed';
+
+          return {
+            id: s.id || `SOP-${Math.floor(Math.random() * 1000)}`,
+            title: s.title || s.subject || "Tanpa Judul",
+            pengaju: s.submitter?.name || "User",
+            date: s.created_at ? new Date(s.created_at).toLocaleDateString() : "Baru saja",
+            status: badgeVariant,
+            statusLabel: (s.status || "Pending").toUpperCase(),
+          };
+        });
         setRecentSop(recent);
 
         // Format upcoming meetings (e.g. status = scheduled)
@@ -118,16 +118,11 @@ export default function DashboardView() {
             Dashboard <span className="text-baznas-green">Overview</span>
           </motion.h1>
           <p className="text-zinc-500 font-medium text-lg">
-            Selamat datang kembali, <span className="text-zinc-800 font-bold">{userName}</span>. Berikut ringkasan aktivitas Anda.
+            Selamat datang kembali, <span className="text-zinc-800 font-bold">{displayName}</span>. Berikut ringkasan aktivitas Anda.
           </p>
         </div>
 
         <div className="flex items-center gap-3">
-          <Button variant="outline" className="hidden sm:flex gap-2 rounded-2xl">
-            <Bell className="h-4 w-4" />
-            Notifikasi
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-[10px] text-white font-bold">3</span>
-          </Button>
           <Link href="/baru">
             <Button className="gap-2 rounded-2xl px-6 bg-baznas-green hover:bg-baznas-green/90 shadow-lg shadow-baznas-green/20 text-white">
               <Plus className="h-4 w-4" />

@@ -15,46 +15,41 @@ interface Notification {
     created_at?: string;
 }
 
+import { useNotifications } from "@/hooks/useNotifications";
+
 export default function NotifikasiView() {
-    const [notifs, setNotifs] = useState<Notification[]>([]);
-    const [loading, setLoading] = useState(true);
+    const { notifications: notifs, markAsRead, refresh } = useNotifications();
+    const [isRefreshing, setIsRefreshing] = useState(false);
 
-    useEffect(() => {
-        fetchNotifs();
-    }, []);
-
-    const fetchNotifs = async () => {
-        try {
-            const response = await api.get('/notif');
-            setNotifs(response.data.data.list || []);
-        } catch (err: any) {
-            // Error handled silently or via UI if needed
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const markAsRead = async (id: number) => {
-        try {
-            // Optimitic update
-            setNotifs(notifs.map(n => n.id === id ? { ...n, is_read: '1' } : n));
-            await api.patch(`/notif/update/${id}`, { isRead: '1' });
-        } catch (error: any) {
-            fetchNotifs(); // revert on fail
-        }
+    const handleRefresh = async () => {
+        setIsRefreshing(true);
+        await refresh();
+        setIsRefreshing(false);
     };
 
     return (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
-            <div className="flex items-center gap-3">
-                <Bell className="h-8 w-8 text-baznas-green" />
-                <div>
-                    <h1 className="text-3xl font-extrabold text-zinc-900 tracking-tight">Notifikasi</h1>
-                    <p className="text-zinc-500">Pemberitahuan terbaru mengenai sistem dan permohonan.</p>
+            <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                    <Bell className="h-8 w-8 text-baznas-green" />
+                    <div>
+                        <h1 className="text-3xl font-extrabold text-zinc-900 tracking-tight">Notifikasi</h1>
+                        <p className="text-zinc-500">Pemberitahuan terbaru mengenai sistem dan permohonan.</p>
+                    </div>
                 </div>
+                <Button 
+                    variant="outline" 
+                    size="sm" 
+                    onClick={handleRefresh} 
+                    disabled={isRefreshing}
+                    className="rounded-xl font-bold gap-2"
+                >
+                    <Loader2 className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+                    Refresh
+                </Button>
             </div>
 
-            {loading ? (
+            {isRefreshing ? (
                 <div className="flex justify-center py-10">
                     <Loader2 className="h-8 w-8 text-baznas-green animate-spin" />
                 </div>

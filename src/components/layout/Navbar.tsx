@@ -3,8 +3,10 @@
 import React from "react";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
-import { Menu } from "lucide-react";
+import { Menu, Bell } from "lucide-react";
 import { motion } from "framer-motion";
+import Link from "next/link";
+import { useNotifications } from "@/hooks/useNotifications";
 
 interface NavbarProps {
   onMenuClick: () => void;
@@ -12,6 +14,7 @@ interface NavbarProps {
 
 export default function Navbar({ onMenuClick }: NavbarProps) {
   const pathname = usePathname();
+  const { unreadCount } = useNotifications();
 
   // Breadcrumbs Logic
   const segments = pathname.split("/").filter(Boolean);
@@ -52,8 +55,23 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
         </nav>
       </div>
 
-      <div className="flex items-center gap-4">
-        <div className="relative h-16 w-48">
+      <div className="flex items-center gap-8">
+        <Link href="/notifikasi" className="relative group">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-zinc-50 text-zinc-500 group-hover:bg-baznas-green/10 group-hover:text-baznas-green transition-all duration-300 shadow-sm border border-zinc-100/50">
+            <Bell className="h-5 w-5" />
+          </div>
+          {unreadCount > 0 && (
+            <motion.span
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-lg bg-red-500 text-[10px] text-white font-black shadow-lg shadow-red-200"
+            >
+              {unreadCount > 99 ? '99+' : unreadCount}
+            </motion.span>
+          )}
+        </Link>
+
+        <div className="relative h-16 w-32">
           <Image src="/images/Logo-BAZNAS-RI-Hijau-01.png" alt="BAZNAS" fill className="object-contain" priority />
         </div>
       </div>
