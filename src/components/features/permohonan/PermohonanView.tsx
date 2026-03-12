@@ -23,6 +23,7 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
+import { Modal } from "@/components/ui/Modal";
 import Link from "next/link";
 import api from "@/lib/api";
 import { hasPermission } from "@/types";
@@ -57,6 +58,10 @@ export default function PermohonanView() {
   const [currentUserRoles, setCurrentUserRoles] = useState<string[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
+
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [itemToDelete, setItemToDelete] = useState<number | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const fetchPengajuans = async () => {
     try {
@@ -120,6 +125,21 @@ export default function PermohonanView() {
       setLoading(false);
     }
   }, []);
+
+  const handleDelete = async () => {
+    if (!itemToDelete) return;
+    setIsDeleting(true);
+    try {
+      await api.delete(`/pengajuan/hapus/${itemToDelete}`);
+      setPengajuans(pengajuans.filter(p => p.id !== itemToDelete));
+      setIsDeleteModalOpen(false);
+      setItemToDelete(null);
+    } catch (error: any) {
+      alert("Gagal menghapus permohonan");
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const getStatusVariant = (status: string) => {
     if (!status) return 'diproses';
@@ -335,7 +355,7 @@ export default function PermohonanView() {
                             {/* Tombol Atur Meeting: HANYA untuk Staff & Status Reviewed */}
                             {(currentUserRoles.includes('staff') || currentUserRoles.includes('staf_sisdur')) && 
                              (app.status === 'reviewed') && (
-                              <Link href={`/meeting/baru?sop_id=${app.id}`}>
+                              <Link href={`/meeting/baru/${app.id}`}>
                                 <Button size="sm" className="h-9 px-3 rounded-xl bg-baznas-green/10 text-baznas-green hover:bg-baznas-green hover:text-white shadow-sm font-bold text-xs gap-2 transition-colors">
                                   <Calendar className="h-4 w-4" />
                                   Atur Meeting
@@ -366,7 +386,15 @@ export default function PermohonanView() {
                                     <Edit3 className="h-4 w-4 text-zinc-500" />
                                   </Button>
                                 </Link>
-                                <Button variant="ghost" size="sm" className="h-9 w-9 p-0 rounded-xl hover:bg-red-50 bg-white shadow-sm border border-zinc-100 group/del">
+                                <Button 
+                                  variant="ghost" 
+                                  size="sm" 
+                                  className="h-9 w-9 p-0 rounded-xl hover:bg-red-50 bg-white shadow-sm border border-zinc-100 group/del"
+                                  onClick={() => {
+                                      setItemToDelete(app.id);
+                                      setIsDeleteModalOpen(true);
+                                  }}
+                                >
                                   <Trash2 className="h-4 w-4 text-zinc-500 group-hover/del:text-red-500 shrink-0" />
                                 </Button>
                               </>
@@ -426,6 +454,34 @@ export default function PermohonanView() {
           </div>
         </Card>
       </div>
+
+      {/* Delete Confirmation Modal */}
+      <Modal
+        isOpen={isDeleteModalOpen}
+        onClose={() => {
+            setIsDeleteModalOpen(false);
+            setItemToDelete(null);
+        }}
+        title="Konfirmasi Hapus"
+      >
+        <div className="space-y-6 pt-4 p-2">
+            <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex gap-3 text-red-800">
+                <AlertCircle className="h-5 w-5 shrink-0 text-red-600 mt-0.5" />
+                <p className="text-sm font-medium">
+                    Apakah Anda yakin ingin menghapus permohonan ini? Tindakan ini tidak dapat dibatalkan.
+                </p>
+            </div>
+            <div className="flex justify-end gap-3 pt-2">
+                <Button variant="outline" onClick={() => { setIsDeleteModalOpen(false); setItemToDelete(null); }} className="rounded-lg px-6 font-bold">
+                    Batal
+                </Button>
+                <Button onClick={handleDelete} disabled={isDeleting} className="bg-red-600 hover:bg-red-700 text-white rounded-lg px-6 font-bold disabled:opacity-70">
+                    {isDeleting ? "Menghapus..." : "Ya, Hapus"}
+                </Button>
+            </div>
+        </div>
+      </Modal>
+
     </div>
   );
 }

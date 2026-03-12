@@ -36,6 +36,7 @@ export default function MeetingUpdateView() {
         type: "Online" as "Online" | "Offline",
         status: "",
         sop_request_id: "" as string | number,
+        minutes_url: "",
     });
 
     const [sopRequests, setSopRequests] = useState<{ id: number; title: string }[]>([]);
@@ -45,6 +46,8 @@ export default function MeetingUpdateView() {
     const [isAddParticipantOpen, setIsAddParticipantOpen] = useState(false);
     const [newParticipant, setNewParticipant] = useState({ name: "", division: "" });
     const [participants, setParticipants] = useState<Participant[]>([]);
+    const [selectedFile, setSelectedFile] = useState<File | null>(null);
+    const [uploading, setUploading] = useState(false);
 
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -116,6 +119,7 @@ export default function MeetingUpdateView() {
                         type: (data.type === "Offline" || (data as any).meetingType === "Offline" ? "Offline" : "Online"),
                         status: data.status,
                         sop_request_id: data.sop_request_id || (data as any).sopRequestId || "",
+                        minutes_url: data.minutes_url || data.minutesUrl || "",
                     });
 
                     if (data.participants && Array.isArray(data.participants)) {
@@ -169,6 +173,54 @@ export default function MeetingUpdateView() {
 
     const handleRemoveParticipant = (id: number) => {
         setParticipants(participants.filter(p => p.id !== id));
+    };
+
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        if (e.target.files && e.target.files.length > 0) {
+            const file = e.target.files[0];
+            if (file.size > 10 * 1024 * 1024) {
+                alert("Ukuran file maksimal 10MB");
+                return;
+            }
+            setSelectedFile(file);
+        }
+    };
+
+    const handleUploadDocument = async () => {
+        if (!selectedFile) return;
+        setUploading(true);
+        try {
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+            
+            const uploadRes = await api.post('/file/upload', formData, {
+                headers: { 'Content-Type': 'multipart/form-data' }
+            });
+            const fileUrl = uploadRes.data?.data?.fileUrl || uploadRes.data?.data?.url;
+            
+            if (fileUrl) {
+                await api.patch(`/meeting/upload/${id}`, { minutesUrl: fileUrl });
+                setMeetingData({ ...meetingData, minutes_url: fileUrl });
+                setIsUploadOpen(false);
+                setSelectedFile(null);
+                alert("Dokumen berhasil diunggah");
+            }
+        } catch (error: any) {
+            alert("Gagal mengunggah dokumen: " + (error.response?.data?.message || error.message));
+        } finally {
+            setUploading(false);
+        }
+    };
+
+    const handleDeleteDocument = async () => {
+        try {
+            await api.patch(`/meeting/upload/${id}`, { minutesUrl: "" });
+            setMeetingData({ ...meetingData, minutes_url: "" });
+            setIsDeleteModalOpen(false);
+            alert("Dokumen berhasil dihapus");
+        } catch (error: any) {
+            alert("Gagal menghapus dokumen");
+        }
     };
 
     const handleUpdate = async (e: React.FormEvent) => {
@@ -412,6 +464,11 @@ export default function MeetingUpdateView() {
                                                 </option>
                                             ))}
                                         </select>
+                                        {meetingData.sop_title && meetingData.sop_request_id && (
+                                            <Link href={`/permohonan/${meetingData.sop_request_id}`} className="text-baznas-green hover:underline text-sm font-medium mt-2 block">
+                                                Lihat Detail SOP: {meetingData.sop_title}
+                                            </Link>
+                                        )}
                                         <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 pointer-events-none" />
                                     </div>
                                 </div>
@@ -453,8 +510,11 @@ export default function MeetingUpdateView() {
                         </div>
 
                         <div className="border border-zinc-200 rounded-lg overflow-hidden mt-8 mb-8">
-                            <div className="bg-zinc-50 border-b border-zinc-200 p-4 text-center font-bold text-zinc-700">
+                            <div className="bg-zinc-50 border-b border-zinc-200 p-4 font-bold text-zinc-700 flex justify-between items-center">
                                 Dokumen
+                                <Button type="button" size="sm" onClick={() => setIsUploadOpen(true)} className="bg-baznas-green hover:bg-baznas-green/90 text-white h-8 text-xs font-bold gap-1 rounded-lg">
+                                    <Upload className="h-3 w-3" /> Upload
+                                </Button>
                             </div>
                             <table className="w-full text-left">
                                 <thead>
@@ -466,11 +526,40 @@ export default function MeetingUpdateView() {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <tr className="border-b border-zinc-200">
-                                        <td colSpan={4} className="px-6 py-6 text-sm font-medium text-zinc-500 text-center italic">
-                                            Fitur upload dokumen belum terintegrasi.
-                                        </td>
-                                    </tr>
+                                    {meetingData.minutes_url ? (
+                                        <tr className="border-b border-zinc-200">
+                                            <td className="px-6 py-4 text-sm text-zinc-800">1</td>
+                                            <td className="px-6 py-4 text-sm text-zinc-800 font-medium">DOC-{id}</td>
+                                            <td className="px-6 py-4 text-sm text-zinc-800">
+                                                <a href={meetingData.minutes_url.startsWith('http') ? meetingData.minutes_url : `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'}/uploads/${meetingData.minutes_url.split('/').pop()}`} target="_blank" rel="noopener noreferrer" className="text-baznas-green hover:underline font-bold" onClick={(e) => {
+                                                    // Jika gagal download karena CORS atau link tidak ada baseUrl
+                                                    if (!meetingData.minutes_url.startsWith('http')) {
+                                                        const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+                                                        e.currentTarget.href = `${baseUrl}${meetingData.minutes_url.startsWith('/') ? '' : '/'}${meetingData.minutes_url}`;
+                                                    }
+                                                }}>
+                                                    Lihat Dokumen
+                                                </a>
+                                            </td>
+                                            <td className="px-6 py-4 text-right">
+                                                <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="text-red-500 hover:text-red-600 hover:bg-red-50"
+                                                    onClick={() => setIsDeleteModalOpen(true)}
+                                                >
+                                                    Hapus
+                                                </Button>
+                                            </td>
+                                        </tr>
+                                    ) : (
+                                        <tr className="border-b border-zinc-200">
+                                            <td colSpan={4} className="px-6 py-6 text-sm font-medium text-zinc-500 text-center italic">
+                                                Belum ada dokumen yang diunggah.
+                                            </td>
+                                        </tr>
+                                    )}
                                 </tbody>
                             </table>
                         </div>
@@ -508,10 +597,10 @@ export default function MeetingUpdateView() {
                             Batal
                         </Button>
                         <Button
-                            className="px-8 rounded-lg bg-baznas-green hover:bg-baznas-green/90 text-white font-bold h-11"
-                            onClick={() => setIsDeleteModalOpen(false)}
+                            className="px-8 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold h-11"
+                            onClick={handleDeleteDocument}
                         >
-                            Ya
+                            Ya, Hapus
                         </Button>
                     </div>
                 </div>
@@ -520,50 +609,49 @@ export default function MeetingUpdateView() {
             {/* Upload Dokumen Modal */}
             <Modal
                 isOpen={isUploadOpen}
-                onClose={() => setIsUploadOpen(false)}
+                onClose={() => { setIsUploadOpen(false); setSelectedFile(null); }}
                 title="Upload Dokumen"
             >
                 <div className="space-y-6 p-2">
-                    <div className="border-2 border-dashed border-zinc-300 rounded-lg p-8 flex flex-col items-center justify-center gap-3 bg-white hover:bg-zinc-50 transition-colors cursor-pointer group">
+                    <label className="border-2 border-dashed border-zinc-300 rounded-lg p-8 flex flex-col items-center justify-center gap-3 bg-white hover:bg-zinc-50 transition-colors cursor-pointer group">
+                        <input type="file" className="hidden" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" onChange={handleFileChange} />
                         <div className="h-12 w-12 rounded-full bg-green-50 flex items-center justify-center text-baznas-green group-hover:scale-110 transition-transform duration-300">
                             <Upload className="h-5 w-5" />
                         </div>
                         <div className="text-center">
-                            <p className="font-bold text-zinc-800 text-sm">Klik untuk upload atau drag and drop</p>
-                            <p className="text-xs text-zinc-400 font-medium mt-1">PDF, DOCX, atau JPG (Maks. 10MB)</p>
+                            {selectedFile ? (
+                                <p className="font-bold text-baznas-green text-sm">{selectedFile.name}</p>
+                            ) : (
+                                <>
+                                    <p className="font-bold text-zinc-800 text-sm">Klik untuk upload atau drag and drop</p>
+                                    <p className="text-xs text-zinc-400 font-medium mt-1">PDF, DOCX, atau JPG (Maks. 10MB)</p>
+                                </>
+                            )}
                         </div>
-                    </div>
-
-                    <div className="space-y-2">
-                        <label className="text-sm font-bold text-zinc-800">Judul Dokumen</label>
-                        <input
-                            type="text"
-                            placeholder="Masukkan judul dokumen..."
-                            className="w-full px-4 py-3 bg-white border border-zinc-200 rounded-lg outline-none focus:ring-2 focus:ring-baznas-green/20 focus:border-baznas-green transition-all text-sm font-medium placeholder:font-normal placeholder:text-zinc-400 text-zinc-700"
-                        />
-                    </div>
+                    </label>
 
                     <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 flex gap-3 text-yellow-800">
                         <AlertTriangle className="h-5 w-5 shrink-0 text-yellow-600 mt-0.5" />
                         <p className="text-sm font-medium">
-                            Pastikan dokumen yang diunggah sudah sesuai dengan format yang ditentukan untuk memudahkan proses verifikasi.
+                            Pastikan dokumen yang diunggah memuat notulensi rapat dan ditandatangani oleh pihak terkait jika diperlukan.
                         </p>
                     </div>
 
                     <div className="pt-2 flex justify-center gap-4">
                         <Button
                             variant="outline"
-                            onClick={() => setIsUploadOpen(false)}
+                            onClick={() => { setIsUploadOpen(false); setSelectedFile(null); }}
                             className="rounded-lg px-10 border-zinc-200 text-zinc-700 font-bold h-11"
                         >
                             Batal
                         </Button>
                         <Button
-                            onClick={() => setIsUploadOpen(false)}
-                            className="gap-2 rounded-lg px-10 bg-baznas-green hover:bg-baznas-green/90 text-white font-bold h-11"
+                            onClick={handleUploadDocument}
+                            disabled={!selectedFile || uploading}
+                            className="gap-2 rounded-lg px-10 bg-baznas-green hover:bg-baznas-green/90 text-white font-bold h-11 disabled:opacity-50"
                         >
-                            <Save className="h-4 w-4" />
-                            Simpan Dokumen
+                            {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                            {uploading ? "Mengunggah..." : "Simpan Dokumen"}
                         </Button>
                     </div>
                 </div>

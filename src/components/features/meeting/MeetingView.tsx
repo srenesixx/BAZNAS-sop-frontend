@@ -34,7 +34,6 @@ import { Modal } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
 import Link from "next/link";
 
-
 export default function MeetingView() {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [selectedMeetingId, setSelectedMeetingId] = useState<string | null>(null);
@@ -237,7 +236,7 @@ export default function MeetingView() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [sortOrder, setSortOrder] = useState("newest");
   const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage] = useState(5);
+  const [itemsPerPage] = useState(10);
 
   const isStafSisdur = userRoles.includes('staf_sisdur');
 
@@ -294,15 +293,15 @@ export default function MeetingView() {
       label: "Mendatang", 
       value: meetingsList.filter(m => m.status === "warning").length.toString().padStart(2, '0'), 
       icon: Clock, 
-      color: "text-baznas-yellow", 
-      bg: "bg-baznas-yellow-20" 
+      color: "text-baznas-green", 
+      bg: "bg-baznas-green-20" 
     },
     { 
       label: "Selesai", 
       value: meetingsList.filter(m => m.status === "success").length.toString().padStart(2, '0'), 
       icon: CheckCircle2, 
-      color: "text-sky-600", 
-      bg: "bg-sky-50" 
+      color: "text-baznas-green", 
+      bg: "bg-baznas-green-20" 
     },
   ];
 
@@ -328,7 +327,7 @@ export default function MeetingView() {
             animate={{ opacity: 1, x: 0 }}
             className="text-4xl font-black text-zinc-900 tracking-tight"
           >
-            Daftar <span className="text-baznas-yellow">Pertemuan</span>
+            Daftar <span className="text-baznas-green">Pertemuan</span>
           </motion.h1>
           <p className="text-sm font-medium text-zinc-500 max-w-xl leading-relaxed">
             Kelola agenda jadwal kegiatan rapat pembahasan Standard Operating
@@ -338,7 +337,7 @@ export default function MeetingView() {
 
         {hasPermission(userRoles, 'Meeting', 'C') && (
           <Button
-            className="w-full md:w-auto gap-2 bg-baznas-yellow hover:bg-baznas-yellow/90 text-white shadow-lg shadow-baznas-yellow/20 font-bold h-11 px-6 rounded-xl"
+            className="w-full md:w-auto gap-2 bg-baznas-green hover:bg-baznas-green/90 text-white shadow-lg shadow-baznas-green/20 font-bold h-11 px-6 rounded-xl"
             onClick={() => setIsAddModalOpen(true)}
           >
             <Plus className="h-4 w-4" />
@@ -384,7 +383,7 @@ export default function MeetingView() {
             <Card className="group relative overflow-hidden bg-white hover:shadow-2xl hover:shadow-zinc-200/50 transition-all duration-500 border-none rounded-2xl p-0">
               {/* Status Indicator Bar */}
               <div className={`absolute left-0 top-0 bottom-0 w-1.5 transition-all duration-500 group-hover:w-2 ${
-                meeting.status === 'success' ? 'bg-baznas-green' : 'bg-baznas-yellow'
+                meeting.status === 'success' ? 'bg-baznas-green' : 'bg-baznas-green'
               }`} />
               
               <div className="flex flex-col lg:flex-row items-stretch min-h-[140px]">
@@ -415,7 +414,7 @@ export default function MeetingView() {
                           className={`h-6 px-3 text-[11px] font-bold tracking-wider rounded-full border-none ${
                             meeting.status === 'success' 
                               ? 'bg-baznas-green/10 text-baznas-green' 
-                              : 'bg-baznas-yellow/10 text-baznas-yellow-dark'
+                              : 'bg-baznas-green/10 text-baznas-green-dark'
                           }`}
                         >
                           {meeting.statusLabel}
@@ -523,7 +522,7 @@ export default function MeetingView() {
                 key={page}
                 onClick={() => setCurrentPage(page)}
                 className={`h-10 w-10 rounded-lg text-xs font-black transition-all transform active:scale-90 cursor-pointer ${currentPage === page
-                  ? 'bg-baznas-yellow text-zinc-900 shadow-lg shadow-baznas-yellow/20 scale-110'
+                  ? 'bg-baznas-green text-zinc-900 shadow-lg shadow-baznas-green/20 scale-110'
                   : 'text-zinc-400 hover:bg-zinc-50 hover:text-zinc-600'
                   }`}
               >
@@ -800,8 +799,7 @@ export default function MeetingView() {
             </Button>
           </div>
         </div>
-      </Modal>
-
+      </Modal >
     </div >
   );
 }

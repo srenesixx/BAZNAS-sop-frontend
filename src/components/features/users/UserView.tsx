@@ -138,6 +138,56 @@ const USERS: User[] = [
     statusLabel: "Aktif",
     lastActive: "4 Hari yang lalu",
     avatar: "RW"
+  },
+  {
+    id: "USR-011",
+    name: "Fajar Nugraha",
+    email: "fajar.nugraha@baznas.go.id",
+    role: "Staff",
+    status: "active",
+    statusLabel: "Aktif",
+    lastActive: "5 Menit yang lalu",
+    avatar: "FN"
+  },
+  {
+    id: "USR-012",
+    name: "Gita Lestari",
+    email: "gita.lestari@baznas.go.id",
+    role: "Amil",
+    status: "active",
+    statusLabel: "Aktif",
+    lastActive: "10 Menit yang lalu",
+    avatar: "GL"
+  },
+  {
+    id: "USR-013",
+    name: "Hadi Saputra",
+    email: "hadi.saputra@baznas.go.id",
+    role: "Staff",
+    status: "active",
+    statusLabel: "Aktif",
+    lastActive: "1 Jam yang lalu",
+    avatar: "HS"
+  },
+  {
+    id: "USR-014",
+    name: "Indah Permata",
+    email: "indah.permata@baznas.go.id",
+    role: "Amil",
+    status: "inactive",
+    statusLabel: "Nonaktif",
+    lastActive: "3 Hari yang lalu",
+    avatar: "IP"
+  },
+  {
+    id: "USR-015",
+    name: "Joko Susilo",
+    email: "joko.susilo@baznas.go.id",
+    role: "Staff",
+    status: "active",
+    statusLabel: "Aktif",
+    lastActive: "15 Menit yang lalu",
+    avatar: "JS"
   }
 ];
 
