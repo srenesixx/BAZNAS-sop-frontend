@@ -452,10 +452,10 @@ export default function PermohonanDetailView() {
                   returned_to_kadiv: 'bg-orange-500',
                 };
                 const statusLabel: Record<string, string> = {
-                  submitted: 'Diajukan',
-                  proses: 'Diproses',
-                  reviewed: 'Direview',
-                  approved: 'Disetujui',
+                  submitted: 'Submitted',
+                  proses: 'Process',
+                  reviewed: 'Progress',
+                  approved: 'Approve',
                   declined: 'Ditolak',
                   returned_to_amil: 'Dikembalikan ke Amil',
                   returned_to_staff: 'Dikembalikan ke Staff',

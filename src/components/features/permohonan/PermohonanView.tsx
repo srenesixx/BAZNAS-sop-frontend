@@ -16,7 +16,8 @@ import {
   Download,
   ChevronRight,
   ChevronLeft,
-  AlertCircle
+  AlertCircle,
+  Calendar
 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -330,6 +331,17 @@ export default function PermohonanView() {
                                 <span className="text-xs text-zinc-500 font-bold">Detail</span>
                               </Button>
                             </Link>
+
+                            {/* Tombol Atur Meeting: HANYA untuk Staff & Status Reviewed */}
+                            {(currentUserRoles.includes('staff') || currentUserRoles.includes('staf_sisdur')) && 
+                             (app.status === 'reviewed') && (
+                              <Link href={`/meeting/baru?sop_id=${app.id}`}>
+                                <Button size="sm" className="h-9 px-3 rounded-xl bg-baznas-green/10 text-baznas-green hover:bg-baznas-green hover:text-white shadow-sm font-bold text-xs gap-2 transition-colors">
+                                  <Calendar className="h-4 w-4" />
+                                  Atur Meeting
+                                </Button>
+                              </Link>
+                            )}
 
                             {/* Tombol Review/Approve: HANYA buat Kadiv & Direktur */}
                             {(currentUserRoles.includes('kepala_divisi') || currentUserRoles.includes('direktur') || currentUserRoles.includes('admin')) && 

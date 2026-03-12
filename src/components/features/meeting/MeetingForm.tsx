@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import api from "@/lib/api";
 import { hasPermission } from "@/types";
 
@@ -20,6 +20,8 @@ type Participant = {
 
 export default function MeetingForm() {
     const router = useRouter();
+    const searchParams = useSearchParams();
+    const sopIdFromUrl = searchParams.get('sop_id');
 
     const [meetingData, setMeetingData] = useState({
         title: "",
@@ -48,7 +50,8 @@ export default function MeetingForm() {
     useEffect(() => {
         const fetchSubmittedSops = async () => {
             try {
-                const response = await api.get('/pengajuan?status=submitted');
+                // Fetch SOPs with status that might need meetings
+                const response = await api.get('/pengajuan?status=reviewed');
                 if (response.data && response.data.data) {
                     setSopRequests(response.data.data.items || response.data.data);
                 }
@@ -56,9 +59,16 @@ export default function MeetingForm() {
                 // Error handled silently or via UI if needed
             }
         };
-
         fetchSubmittedSops();
+    }, []);
 
+    useEffect(() => {
+        if (sopIdFromUrl) {
+            setMeetingData(prev => ({ ...prev, sop_request_id: sopIdFromUrl }));
+        }
+    }, [sopIdFromUrl]);
+
+    useEffect(() => {
         const timer = setTimeout(() => {
             const localUserStr = sessionStorage.getItem('user');
             if (!localUserStr) {
