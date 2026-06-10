@@ -355,7 +355,7 @@ export default function PermohonanView() {
                             {/* Tombol Atur Meeting: HANYA untuk Staff & Status Reviewed */}
                             {(currentUserRoles.includes('staff') || currentUserRoles.includes('staf_sisdur')) && 
                              (app.status === 'reviewed') && (
-                              <Link href={`/meeting/baru/${app.id}`}>
+                              <Link href={`/meeting/baru?sop_id=${app.id}`}>
                                 <Button size="sm" className="h-9 px-3 rounded-xl bg-baznas-green/10 text-baznas-green hover:bg-baznas-green hover:text-white shadow-sm font-bold text-xs gap-2 transition-colors">
                                   <Calendar className="h-4 w-4" />
                                   Atur Meeting

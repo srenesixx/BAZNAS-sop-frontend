@@ -36,6 +36,7 @@ export default function MeetingUpdateView() {
         type: "Online" as "Online" | "Offline",
         status: "",
         sop_request_id: "" as string | number,
+        sop_title: "",
         minutes_url: "",
     });
 
@@ -119,6 +120,7 @@ export default function MeetingUpdateView() {
                         type: (data.type === "Offline" || (data as any).meetingType === "Offline" ? "Offline" : "Online"),
                         status: data.status,
                         sop_request_id: data.sop_request_id || (data as any).sopRequestId || "",
+                        sop_title: data.sop_title || "",
                         minutes_url: data.minutes_url || data.minutesUrl || "",
                     });
 
@@ -193,7 +195,7 @@ export default function MeetingUpdateView() {
             const formData = new FormData();
             formData.append('file', selectedFile);
             
-            const uploadRes = await api.post('/file/upload', formData, {
+            const uploadRes = await api.post('/upload', formData, {
                 headers: { 'Content-Type': 'multipart/form-data' }
             });
             const fileUrl = uploadRes.data?.data?.fileUrl || uploadRes.data?.data?.url;
@@ -454,7 +456,15 @@ export default function MeetingUpdateView() {
                                     <div className="relative">
                                         <select
                                             value={meetingData.sop_request_id}
-                                            onChange={(e) => setMeetingData({ ...meetingData, sop_request_id: e.target.value })}
+                                            onChange={(e) => {
+                                                const selectedId = e.target.value;
+                                                const selectedSop = sopRequests.find(s => String(s.id) === String(selectedId));
+                                                setMeetingData({ 
+                                                    ...meetingData, 
+                                                    sop_request_id: selectedId,
+                                                    sop_title: selectedSop ? selectedSop.title : ""
+                                                });
+                                            }}
                                             className="w-full h-11 px-4 bg-white border border-zinc-200 rounded-lg outline-none focus:ring-2 focus:ring-baznas-green/20 focus:border-baznas-green transition-all text-sm font-semibold text-zinc-700 appearance-none cursor-pointer"
                                         >
                                             <option value="">Pilih SOP...</option>
@@ -531,13 +541,12 @@ export default function MeetingUpdateView() {
                                             <td className="px-6 py-4 text-sm text-zinc-800">1</td>
                                             <td className="px-6 py-4 text-sm text-zinc-800 font-medium">DOC-{id}</td>
                                             <td className="px-6 py-4 text-sm text-zinc-800">
-                                                <a href={meetingData.minutes_url.startsWith('http') ? meetingData.minutes_url : `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'}/uploads/${meetingData.minutes_url.split('/').pop()}`} target="_blank" rel="noopener noreferrer" className="text-baznas-green hover:underline font-bold" onClick={(e) => {
-                                                    // Jika gagal download karena CORS atau link tidak ada baseUrl
-                                                    if (!meetingData.minutes_url.startsWith('http')) {
-                                                        const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-                                                        e.currentTarget.href = `${baseUrl}${meetingData.minutes_url.startsWith('/') ? '' : '/'}${meetingData.minutes_url}`;
-                                                    }
-                                                }}>
+                                                <a 
+                                                    href={meetingData.minutes_url.startsWith('http') ? meetingData.minutes_url : `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/v1'}${meetingData.minutes_url.startsWith('/') ? '' : '/'}${meetingData.minutes_url}`} 
+                                                    target="_blank" 
+                                                    rel="noopener noreferrer" 
+                                                    className="text-baznas-green hover:underline font-bold"
+                                                >
                                                     Lihat Dokumen
                                                 </a>
                                             </td>
